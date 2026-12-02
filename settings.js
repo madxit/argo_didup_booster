@@ -14,7 +14,9 @@ var ISSUES_URL = REPO_URL + '/issues';
 // Avvertenze d'uso (testo in options.html): finché non vengono accettate
 // l'estensione non fa nulla. Se il testo cambia in modo sostanziale si alza
 // il numero: l'accettazione viene chiesta di nuovo.
-var DISCLAIMER_VERSION = 1;
+//   1 (1.3.0): prima versione
+//   2 (1.4.1): presa visione della Bacheca sempre dell'utente, «Prosegui» della CIE, pagine di accesso
+var DISCLAIMER_VERSION = 2;
 
 // Mantenimento della sessione (unico metodo, guidato dal service worker,
 // vedi background.js): ogni minuto controlla le schede del registro, anche
