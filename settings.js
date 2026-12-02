@@ -47,6 +47,7 @@ var DEFAULT_SETTINGS = {
   spidProvider: '',                // id di SPID_PROVIDERS, '' = scegli ogni volta
   autoLogin: true,                 // avvia l'accesso appena si apre la pagina di login
   ricordami: true,                 // spunta «Ricordami» nella pagina di accesso di Argo
+  cieProsegui: true,               // con la CIE: preme «Prosegui» dopo l'autenticazione (pagina del Ministero dell'Interno)
   docenteCognome: '',              // come in Argo, che scrive «COGNOME NOME» (es. ROSSI MARIO)
   docenteNome: '',
   keepAliveEnabled: true,
@@ -54,8 +55,10 @@ var DEFAULT_SETTINGS = {
   firmaMode: 'ora',                // cosa fa il pulsante di firma: id di FIRMA_MODES ('ora' | 'oggi')
   showAppello: true,
   showArgomenti: true,
+  showBacheca: true,               // pulsante «Apri file» nei Messaggi Bacheca (mai la presa visione)
   guidaPulsanti: true,             // guida dei pulsanti alla prossima apertura del registro (si spegne dopo)
   guidaArgomenti: true,            // guida di «Argomenti e compiti» alla prossima modifica di una lezione
+  guidaBacheca: true,              // guida del pulsante della Bacheca alla prossima apertura dei messaggi
   buttonsPosition: 'right',        // pulsanti nella barra di DidUP: 'right' | 'left' | 'center'
   buttonsTheme: 'argo',            // id di BUTTON_THEMES
   discipline: [],                  // [{ nome, argomenti: string[], compiti: string[] }]
@@ -165,6 +168,10 @@ function splitCognomeNome(full) {
 }
 
 // Restituisce { settings, warnings } con tutti i campi validati.
+// Impostazioni sì/no (import: qualsiasi valore diventa true/false).
+var BOOLEAN_SETTINGS = ['autoLogin', 'ricordami', 'cieProsegui', 'keepAliveEnabled', 'showFirma', 'showAppello', 'showArgomenti', 'showBacheca',
+  'guidaPulsanti', 'guidaArgomenti', 'guidaBacheca'];
+
 function sanitizeSettings(raw) {
   const warnings = [];
   const src = raw && typeof raw === 'object' ? raw : {};
@@ -181,7 +188,7 @@ function sanitizeSettings(raw) {
     if (!id || SPID_PROVIDERS.some(p => p.id === id)) s.spidProvider = id;
     else warnings.push(`Provider SPID "${id}" sconosciuto: ignorato.`);
   }
-  for (const key of ['autoLogin', 'ricordami', 'keepAliveEnabled', 'showFirma', 'showAppello', 'showArgomenti', 'guidaPulsanti', 'guidaArgomenti']) {
+  for (const key of BOOLEAN_SETTINGS) {
     if (src[key] !== undefined) s[key] = Boolean(src[key]);
   }
   if (src.docenteCognome !== undefined) s.docenteCognome = cleanText(src.docenteCognome);
@@ -257,13 +264,21 @@ function buttonThemeCss(id) {
 var BOOSTER_ICONS = {
   firma: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>',
   appello: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>',
-  book: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>'
+  book: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>',
+  // Bacheca: documento con la freccia «apri» (apre i file dei messaggi)
+  bacheca: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M10 15l4-4"/><path d="M11 11h3v3"/></svg>'
 };
 
 var BOOSTER_ACTIONS = [
   { id: 'firma', setting: 'showFirma', label: 'Firma ora', tip: 'Firma ora: la tua lezione in corso o la prossima' },
   { id: 'appello', setting: 'showAppello', label: 'Appello', tip: 'Appello: apre l\'appello della lezione più vicina all\'ora' }
 ];
+
+// Pulsante della schermata «Messaggi Bacheca» (bacheca.js): sopra l'intestazione
+// «File» della tabella. Apre il primo file dei messaggi la cui presa visione
+// non è ancora fatta; la presa visione resta sempre dell'utente.
+var BACHECA_ACTION = { id: 'bacheca', setting: 'showBacheca', label: 'Apri file',
+  tip: 'Apri file per messaggi per i quali non è ancora stata fatta la presa visione' };
 
 // Il pulsante di firma ha due modalità (Impostazioni → Funzioni nel registro):
 // `action` è l'azione di azioni.js che il pulsante avvia.

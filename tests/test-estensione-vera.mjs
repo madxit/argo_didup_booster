@@ -20,6 +20,8 @@ const check = (name, cond, extra = '') => { results.push(cond); console.log(cond
 
 const server = https.createServer({ key: readFileSync(join(CERT_DIR, 'key.pem')), cert: readFileSync(join(CERT_DIR, 'cert.pem')) }, (req, res) => {
   const url = new URL(req.url, 'https://www.portaleargo.it');
+  // file dei messaggi della Bacheca (indirizzi che il DidUP finto passa a window.open)
+  if ((req.headers.host || '').startsWith('files.example.test')) { res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8' }); return res.end('file di prova'); }
   if (url.pathname === '/voti/') { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); return res.end(MOCK); }
   if (url.pathname === '/api/archiviostampe/struttura') { res.writeHead(200, { 'content-type': 'application/json' }); return res.end('{}'); }
   res.writeHead(404); res.end();
@@ -39,7 +41,7 @@ const times = {};
 for (let n = 1; n <= 5; n++) times[n] = `${fmt(start3 + (n - 3) * 60)} - ${fmt(start3 + (n - 2) * 60)}`;
 
 const extDir = copyExtension();
-const b = await launch({ extraArgs: ['--host-resolver-rules=MAP www.portaleargo.it:443 127.0.0.1:8443', '--ignore-certificate-errors'] });
+const b = await launch({ extraArgs: ['--host-resolver-rules=MAP www.portaleargo.it:443 127.0.0.1:8443, MAP files.example.test:443 127.0.0.1:8443', '--ignore-certificate-errors'] });
 try {
   await b.send('Security.setIgnoreCertificateErrors', { ignore: true }).catch(() => {});
   const { id } = await b.send('Extensions.loadUnpacked', { path: extDir });
@@ -167,6 +169,32 @@ try {
   const stored = await swEval(`chrome.storage.local.get('guidaPulsanti').then(x => x.guidaPulsanti)`);
   check('prima apertura del registro: guida dei pulsanti (aggiunti da «Argo DidUP Booster»), poi spenta', /Argo DidUP Booster/.test(guide || '') && stored === false, guide);
   await b.send('Target.closeTarget', { targetId: gT });
+
+  // Messaggi Bacheca: pulsante nel mondo isolato, window.open di DidUP trattenuto dal ponte (mondo MAIN),
+  // file aperti dal service worker vero in nuove schede (senza, Chrome bloccherebbe i popup)
+  console.log('\n[Messaggi Bacheca]');
+  await swEval(`chrome.storage.local.set({ guidaBacheca: false })`);
+  const { targetId: bT } = await b.send('Target.createTarget', { url: `https://www.portaleargo.it/voti/?classic#${encodeURIComponent(JSON.stringify({ start: 'bacheca', delay: 150 }))}` });
+  const { sessionId: bS } = await b.send('Target.attachToTarget', { targetId: bT, flatten: true });
+  const bEval = async expr => (await b.send('Runtime.evaluate', { expression: expr, returnByValue: true, awaitPromise: true }, bS)).result.value;
+  await waitFor(() => bEval(`(() => { const h = document.querySelector('[data-argo-assistant="bacheca"]'); return !!(h && h.style.display !== 'none' && h.getBoundingClientRect().width > 0); })()`),
+    { label: 'pulsante della Bacheca', timeout: 15000 });
+  await bEval(`document.querySelector('[data-argo-assistant="bacheca"]').shadowRoot.querySelector('.b').click()`);
+  await waitFor(() => bEval(`(() => { const r = document.querySelector('[data-argo-assistant="bacheca-run"]'); const a = r && r.shadowRoot.querySelector('.askbox');
+    if (a && !a.hidden) { r.shadowRoot.querySelector('.yes').click(); return true; } return false; })()`), { label: 'domanda', timeout: 15000 });
+  const bOut = await waitFor(() => bEval(`(() => { const r = document.querySelector('[data-argo-assistant="bacheca-run"]').shadowRoot; const x = r.querySelector('.result');
+    return x && !x.hidden ? { result: x.textContent, steps: [...r.querySelectorAll('li')].map(l => l.textContent) } : null; })()`), { label: 'esito Bacheca', timeout: 40000 });
+  for (const st of bOut.steps) console.log('    ·', st);
+  console.log('    =', bOut.result);
+  await sleep(800);
+  const fileTabs = (await b.send('Target.getTargets')).targetInfos.filter(t => t.type === 'page' && t.url.startsWith('https://files.example.test/'));
+  const bLog = await bEval('JSON.parse(JSON.stringify(window.__didup))');
+  check('Bacheca: aperto il primo file dei 2 messaggi con la presa visione da fare, in nuove schede del service worker',
+    fileTabs.map(t => t.url).sort().join() === 'https://files.example.test/circolare_101.pdf,https://files.example.test/circolare_99.pdf' && bLog.allegatoClicks.length === 2,
+    JSON.stringify({ tabs: fileTabs.map(t => t.url), log: bLog }));
+  check('Bacheca: nessun clic sulla presa visione, si torna ogni volta all\'elenco', bLog.presaVisioneClicks === 0 && bLog.allegatiBack === 2 && bLog.bachecaBack === 0, JSON.stringify(bLog));
+  for (const t of fileTabs) await b.send('Target.closeTarget', { targetId: t.targetId });
+  await b.send('Target.closeTarget', { targetId: bT });
 } catch (e) {
   console.log('FAILED', e.stack || e.message);
   results.push(false);

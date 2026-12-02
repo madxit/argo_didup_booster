@@ -17,6 +17,16 @@
 //                 (classi articolate e compresenze: più righe per la stessa ora)
 //   • goHome    → apre la Home (ripiego se la voce del menu non si trova)
 //   • viewVisible → una schermata di DidUP (xtype) è visibile?
+//   • bachecaInfo / bachecaMostra / bachecaAllegati → Messaggi Bacheca:
+//                 elenco dei messaggi (presa visione richiesta e fatta, numero
+//                 di file, file già aperto), riga da rendere visibile, elenco
+//                 degli allegati aperto. SOLO LETTURA: la presa visione
+//                 (confermaPresaVisione di DidUP) non viene mai chiamata.
+//   • cattura   → per pochi secondi trattiene le aperture di file di DidUP
+//                 (window.open dopo la risposta del server): Chrome le
+//                 bloccherebbe come popup perché non partono da un clic
+//                 dell'utente; il content script le apre poi in nuove schede
+//                 tramite il service worker.
 // Comunica con i content script tramite CustomEvent con dettaglio JSON.
 // =====================================================================
 
@@ -24,7 +34,7 @@
   // Canale versionato: dopo un aggiornamento dell'estensione il ponte nuovo
   // si aggiunge a quello vecchio (rimasto nella pagina) senza che entrambi
   // rispondano alle stesse richieste (es. un argomento inserito due volte).
-  const CHANNEL = 'v4';
+  const CHANNEL = 'v5';
   const FLAG = '__argoAssistantBridge_' + CHANNEL;
   if (window[FLAG]) return;
   window[FLAG] = true;
@@ -95,6 +105,60 @@
     } catch (e) {
       return '';
     }
+  }
+
+  // ---- Messaggi Bacheca (bacheca.js) ----
+  function shownCmp(c) {
+    return c && !c.destroyed && (!c.isVisible || c.isVisible(true));
+  }
+
+  function bachecaGrid() {
+    const E = ext();
+    if (!E || !E.ComponentQuery) return null;
+    const views = E.ComponentQuery.query('listamessaggibachecanuovaview').filter(shownCmp);
+    for (const v of views.reverse()) {
+      const g = v.down && v.down('gridpanel');
+      if (shownCmp(g)) return g;
+    }
+    return null;
+  }
+
+  function gridColumns(grid) {
+    try {
+      const cols = grid.getColumns ? grid.getColumns() : grid.headerCt.getGridColumns();
+      return cols || [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function columnInfo(grid, dataIndex) {
+    const col = gridColumns(grid).find(c => c.dataIndex === dataIndex);
+    if (!col) return null;
+    return { id: col.getItemId ? col.getItemId() : col.id, hidden: Boolean(col.isHidden ? col.isHidden() : col.hidden) };
+  }
+
+  const plainText = v => String(v == null ? '' : v).replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
+
+  function dataBreve(v) {
+    if (v instanceof Date && !isNaN(v)) return `${pad(v.getDate())}/${pad(v.getMonth() + 1)}/${v.getFullYear()}`;
+    const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(v || ''));
+    return m ? `${m[3]}/${m[2]}/${m[1]}` : plainText(v);
+  }
+
+  // Aperture di file trattenute (vedi «cattura»).
+  const nativeOpen = window.open;
+  let capture = null;   // { until, urls: [] }
+  function capturingOpen(url, target) {
+    if (capture && Date.now() < capture.until) {
+      capture.urls.push({ url: String(url || ''), target: String(target || '') });
+      return null;
+    }
+    stopCapture();
+    return nativeOpen.apply(window, arguments);
+  }
+  function stopCapture() {
+    if (window.open === capturingOpen) window.open = nativeOpen;
   }
 
   function appendText(current, text) {
@@ -173,6 +237,85 @@
       }
       ctrl.clickMenuItem(W.util.IDXMENUDASH);
       return { ok: true };
+    },
+
+    // Messaggi della schermata «Messaggi Bacheca» (store «listaMessaggi»),
+    // nell'ordine della tabella (= data-recordindex delle righe).
+    //   pv: presa visione richiesta al docente · pvFatta: già confermata
+    //   aperto: DidUP ha registrato l'apertura di un file (downloadEffettuato)
+    bachecaInfo() {
+      const grid = bachecaGrid();
+      const store = grid && grid.getStore && grid.getStore();
+      if (!store || !store.getRange) return { ok: false, reason: 'no-grid' };
+      return {
+        ok: true,
+        gridId: grid.el && grid.el.dom ? grid.el.dom.id : grid.id,
+        file: columnInfo(grid, 'numAllegati'),
+        pv: columnInfo(grid, 'docentiPv'),
+        messaggi: store.getRange().map((r, index) => ({
+          index,
+          pk: r.get('pk'),
+          data: dataBreve(r.get('datGiorno')),
+          oggetto: plainText(r.get('desMessaggio')).slice(0, 90),
+          categoria: plainText(r.get('desCategoria')),
+          numAllegati: Number(r.get('numAllegati')) || 0,
+          pv: Boolean(r.get('docentiPv')),
+          pvFatta: Boolean(r.get('docentiPvConfermata')),
+          aperto: Boolean(r.get('downloadEffettuato'))
+        }))
+      };
+    },
+
+    // Porta nella parte visibile della tabella la riga `index` (la tabella di
+    // Ext disegna solo le righe vicine a quelle mostrate).
+    bachecaMostra({ index } = {}) {
+      const grid = bachecaGrid();
+      const store = grid && grid.getStore && grid.getStore();
+      const rec = store && store.getAt ? store.getAt(Number(index)) : null;
+      if (!rec) return { ok: false, reason: 'no-record' };
+      try {
+        if (grid.ensureVisible) grid.ensureVisible(rec, { select: false, focus: false });
+      } catch (e) { /* ripiego sotto */ }
+      try {
+        const node = grid.getView && grid.getView().getNode(rec);
+        if (node && node.scrollIntoView) node.scrollIntoView({ block: 'nearest' });
+      } catch (e) { /* ignora */ }
+      return { ok: true };
+    },
+
+    // Elenco degli allegati di un messaggio («Lista Allegati del Messaggio»),
+    // se è la schermata visibile.
+    bachecaAllegati() {
+      const view = visibleCmp('grigliaallegatiperdownloadview');
+      if (!view) return { ok: true, visible: false };
+      const grid = view.down && view.down('gridpanel');
+      const store = grid && grid.getStore && grid.getStore();
+      const back = view.query ? view.query('button').find(b => b.handler === 'pop' || /indietro/i.test(b.text || '')) : null;
+      const recs = store && store.getRange ? store.getRange() : [];
+      return {
+        ok: true,
+        visible: true,
+        viewId: view.el && view.el.dom ? view.el.dom.id : view.id,
+        gridId: grid && grid.el && grid.el.dom ? grid.el.dom.id : null,
+        file: grid ? columnInfo(grid, 'desFile') : null,
+        backId: back && back.el && back.el.dom ? back.el.dom.id : null,
+        loading: Boolean(store && store.isLoading && store.isLoading()),
+        allegati: recs.map(r => plainText(r.get('desFile')))
+      };
+    },
+
+    // on: trattiene per `ms` (al massimo 60 s) le aperture di file di DidUP;
+    // off: le lascia di nuovo passare. Restituisce (e svuota) quelle trattenute.
+    cattura({ on = false, ms = 20000 } = {}) {
+      const urls = capture ? capture.urls.splice(0) : [];
+      if (on) {
+        capture = { until: Date.now() + Math.min(Math.max(1000, Number(ms) || 20000), 60000), urls: [] };
+        window.open = capturingOpen;
+      } else {
+        capture = null;
+        stopCapture();
+      }
+      return { ok: true, urls };
     },
 
     viewVisible({ xtype } = {}) {

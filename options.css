@@ -261,6 +261,10 @@ ul.hint.list li { margin: 3px 0; }
 .segmented:has(input:disabled) { opacity: .5; }
 .segmented:has(input:disabled) label { cursor: default; }
 .banner-warn { background: #fffbeb; border-color: #fcd34d; color: #78350f; margin: 12px 0 0; }
+.banner-info { background: #eff6ff; border-color: #bfdbfe; color: #1e3a8a; margin: 10px 0 0; font-size: 13px; line-height: 1.5; }
+/* campi mostrati solo con SPID o solo con CIE (Scuola e accesso) */
+.field[hidden] { display: none !important; }
+#cie-prosegui-field .check-row { margin-top: 30px; font-weight: 600; }
 .banner-warn a { color: inherit; font-weight: 600; }
 #sec-backup .btn-row { margin-top: 14px; }
 #sec-pulsanti > .hint { margin-bottom: 14px; }

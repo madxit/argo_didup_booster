@@ -95,6 +95,12 @@
           <select id="spidProvider"></select>
           <p class="hint">Lo stesso che scegli nella pagina del Ministero (eid.istruzione.it).</p>
         </div>
+        <div class="field" id="cie-prosegui-field" hidden>
+          <label class="check-row"><input type="checkbox" id="cieProsegui">
+            <span>Clicca in automatico sul tasto "Prosegui" una volta autenticati con CIE</span></label>
+          <p class="hint">Dopo che hai inquadrato il QR code con l'app CieID, la pagina della CIE chiede di premere
+            «Prosegui»: lo fa l'estensione, solo se l'accesso è partito da Argo.</p>
+        </div>
       </div>
 
       <label class="switch-row">
@@ -176,6 +182,21 @@
           <span class="feature-text"><strong>Argomenti e compiti</strong>
             <small>Pulsante nella modifica della lezione: inserisce i tuoi argomenti e compiti (sezione «Discipline» più sotto).</small></span>
         </label>
+        <label class="feature">
+          <input type="checkbox" id="showBacheca" class="switch">
+          <span class="feature-icon" id="fi-bacheca"></span>
+          <span class="feature-text"><strong>Apri file nei Messaggi Bacheca</strong>
+            <small>Pulsante sopra la colonna «File» dei Messaggi Bacheca: apre il primo file di ogni messaggio con la presa
+              visione ancora da fare.</small></span>
+        </label>
+      </div>
+      <div class="banner banner-info" id="bacheca-info">
+        <strong>La presa visione la fai sempre tu.</strong> L'estensione non clicca mai l'occhio della colonna
+        «PRESA VISIONE» e non conferma niente al posto tuo. Per i messaggi con l'occhio rosso (presa visione da fare)
+        DidUP chiede di aprire almeno un file prima della presa visione: il pulsante apre il primo file di ciascun
+        messaggio, in una nuova scheda in secondo piano, e torna ogni volta all'elenco. Così, per i messaggi che non ti
+        riguardano direttamente, ti resta solo da cliccare l'occhio rosso. Prima di aprire i file ti mostra l'elenco e
+        chiede conferma; i passi compaiono nel pannello sotto il pulsante.
       </div>
       <h3 class="subhead">Guida</h3>
       <p class="hint">
@@ -186,6 +207,8 @@
         <span>Mostra la guida dei pulsanti <em>Firma ora</em> e <em>Appello</em> alla prossima apertura del registro</span></label>
       <label class="check-row"><input type="checkbox" id="guidaArgomenti">
         <span>Mostra la guida di <em>Argomenti e compiti</em> la prossima volta che modifichi una lezione</span></label>
+      <label class="check-row"><input type="checkbox" id="guidaBacheca">
+        <span>Mostra la guida di <em>Apri file</em> la prossima volta che apri i Messaggi Bacheca</span></label>
     </section>
 
     <!-- ============ ASPETTO DEI PULSANTI ============ -->

@@ -240,7 +240,8 @@ async function sessionInPage() {
     } catch (e) { /* ignora */ }
   }
   // 3. Si può ricaricare senza far perdere niente?
-  if (root.dataset.argoBoosterBusy) out.busy = 'Firma ora o Appello sta lavorando';
+  if (root.dataset.argoBoosterBusy) out.busy = root.dataset.argoBoosterBusy === 'bacheca'
+    ? 'l\'estensione sta aprendo i file dei Messaggi Bacheca' : 'Firma ora o Appello sta lavorando';
   else if (document.querySelector('[data-argo-assistant="guide"]')) out.busy = 'è aperta la guida dell\'estensione';
   else if (boxes.some(b => !b.classList.contains('x-message-box') && !EXPIRED_TEXT.test(b.textContent || ''))) {
     out.busy = 'è aperta una finestra di DidUP (per esempio la modifica di una lezione)';
@@ -393,7 +394,7 @@ async function injectIntoOpenArgoTabs() {
     const target = { tabId: tab.id };
     chrome.scripting.executeScript({ target, files: ['page-bridge.js'], world: 'MAIN' })
       .then(() => chrome.scripting.executeScript({
-        target, files: ['settings.js', 'content-common.js', 'sessione.js', 'argomenti.js', 'azioni.js', 'toolbar.js']
+        target, files: ['settings.js', 'content-common.js', 'sessione.js', 'argomenti.js', 'azioni.js', 'toolbar.js', 'bacheca.js']
       }))
       .catch(() => { /* scheda non accessibile (es. scartata) */ });
   }
@@ -458,5 +459,24 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     case 'go-registro':
       goToRegistro(msg.tab || null).then(sendResponse, err => sendResponse({ ok: false, error: String(err.message || err) }));
       return true;
+    case 'open-file-tab':
+      openFileTab(msg.url, sender).then(sendResponse, err => sendResponse({ ok: false, error: String(err.message || err) }));
+      return true;
   }
 });
+
+// File di un messaggio della Bacheca (bacheca.js): DidUP lo aprirebbe con
+// window.open, che Chrome blocca senza un clic dell'utente. Si apre qui, in una
+// nuova scheda in secondo piano. Solo indirizzi
+// https e solo su richiesta di una scheda di Argo con le avvertenze accettate.
+async function openFileTab(url, sender) {
+  if (!await isDisclaimerAccepted()) return { ok: false, error: 'disclaimer' };
+  const tab = sender && sender.tab;
+  if (!tab || !isArgoPortalUrl(tab.url || '')) return { ok: false, error: 'sender' };
+  let u;
+  try { u = new URL(String(url)); } catch (e) { return { ok: false, error: 'url' }; }
+  if (u.protocol !== 'https:') return { ok: false, error: 'url' };
+  // in fondo alla finestra, così le schede restano nell'ordine dei messaggi
+  const created = await chrome.tabs.create({ url: u.href, active: false, openerTabId: tab.id, windowId: tab.windowId });
+  return { ok: true, tabId: created && created.id };
+}
