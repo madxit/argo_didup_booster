@@ -13,7 +13,7 @@ Estensione per **Google Chrome** pensata per i docenti che usano il registro ele
 
 Ogni funzione si può togliere dalle impostazioni. La prima volta che le incontri nel registro, una breve guida spiega cosa fanno.
 
-> Progetto indipendente e **non ufficiale**: non è collegato in alcun modo ad Argo Software né al Ministero dell'Istruzione e del Merito, e viene fornito **senza alcuna garanzia**. Controlla sempre nel registro che firme e appelli siano corretti. Al primo avvio l'estensione chiede di leggere e accettare le [avvertenze d'uso](#avvertenze-duso): senza accettazione non funziona.
+> Progetto indipendente e **non ufficiale**: non è collegato in alcun modo ad Argo Software né al Ministero dell'Istruzione e del Merito, e viene fornito **senza alcuna garanzia**. Controlla sempre nel registro che firme e appelli siano corretti; la presa visione dei messaggi della Bacheca la confermi sempre tu. Al primo avvio l'estensione chiede di leggere e accettare le [avvertenze d'uso](#avvertenze-duso): senza accettazione non funziona.
 
 ---
 
@@ -59,7 +59,7 @@ L'estensione non è sul Chrome Web Store: si installa da una cartella, come "est
 
 ## Avvertenze d'uso
 
-Al primo avvio (e al primo aggiornamento da una versione precedente alla 1.3.0) la pagina delle Impostazioni mostra le **avvertenze e condizioni d'uso**. Finché non le accetti **l'estensione non fa nulla**: nessun accesso automatico, nessun pulsante nel registro, nessun mantenimento della sessione; l'icona mostra un punto esclamativo rosso e un clic riapre le avvertenze.
+Al primo avvio la pagina delle Impostazioni mostra le **avvertenze e condizioni d'uso**. Le mostra di nuovo quando il loro testo cambia: è successo con la 1.3.0 (prima versione) e con la **1.4.1**, che aggiunge le parti sulla **presa visione dei messaggi della Bacheca** e sul tasto **Prosegui** della CIE (vedi [Aggiornare alla 1.4.1](#aggiornare-alla-141-avvertenze-da-riaccettare)). Finché non le accetti **l'estensione non fa nulla**: nessun accesso automatico, nessun pulsante nel registro, nessun mantenimento della sessione; l'icona mostra un punto esclamativo rosso e un clic riapre le avvertenze.
 
 <img src="docs/img/avvertenze.png" alt="Avvertenze e condizioni d'uso al primo avvio" width="640">
 
@@ -68,12 +68,26 @@ In breve, dicono che:
 - è un software **non ufficiale**: non è di Argo Software, né del Ministero dell'Istruzione e del Merito, né della tua scuola;
 - funziona «così com'è», **senza alcuna garanzia**: se Argo cambia le sue pagine può smettere di funzionare o sbagliare;
 - lo sviluppatore **non risponde** di errori, malfunzionamenti o danni derivanti dall'uso (o dal mancato funzionamento) dell'estensione;
-- la responsabilità del registro resta tua: **dopo ogni azione controlla il risultato**, aiutandoti con l'elenco dei passi che si apre sotto i pulsanti;
+- funziona sulle pagine del registro e su quelle di accesso (Argo, Ministero dell'Istruzione e, con la CIE, Ministero dell'Interno), che possono cambiare senza preavviso;
+- la responsabilità del registro resta tua: **dopo ogni azione controlla il risultato**, aiutandoti con l'elenco dei passi che si apre sotto i pulsanti (*Firma ora*, *Firma ore di oggi*, *Appello* e il pulsante della Bacheca);
+- **la presa visione dei messaggi della Bacheca la fai sempre e solo tu**: il pulsante sopra la colonna *File* apre soltanto i file, non clicca mai la colonna *PRESA VISIONE* e non conferma nulla al posto tuo. Confermare la presa visione vuol dire dichiarare di aver preso conoscenza del messaggio: prima leggi i messaggi e i file che ti riguardano. Lo sviluppatore non risponde di file aperti o non aperti, né di una presa visione che DidUP non accetta;
+- l'estensione non conosce le tue credenziali SPID o CIE; con la CIE preme soltanto **Prosegui** dopo che ti sei autenticato tu con il QR code (se l'opzione è attiva); i file della Bacheca si aprono in nuove schede, da chiudere se il computer è condiviso;
 - i problemi vanno segnalati nella sezione [**Issues**](https://github.com/madxit/argo_didup_booster/issues) del progetto su GitHub.
 
-Per accettare spunta la casella *Ho letto e compreso…* e premi **Accetto e attivo l'estensione**. Con **Non accetto** l'estensione resta disattivata, le impostazioni si bloccano e compaiono le istruzioni per [disinstallarla](#disinstallare-lestensione).
+Per accettare spunta la casella *Ho letto e compreso le avvertenze: so che è un software non ufficiale, senza garanzie, che devo sempre controllare nel registro ciò che ha fatto e che la presa visione dei messaggi la confermo sempre io* e premi **Accetto e attivo l'estensione**. Con **Non accetto** l'estensione resta disattivata, le impostazioni si bloccano e compaiono le istruzioni per [disinstallarla](#disinstallare-lestensione).
 
 Puoi rileggerle quando vuoi in *Impostazioni → Avvertenze d'uso → Rileggi le avvertenze*. Da lì, se non le condividi più, **Non le accetto più** ritira l'accettazione: l'estensione si disattiva subito (le impostazioni non vengono cancellate) e ti viene proposto di disinstallarla. L'accettazione vale per il computer su cui la dai: non fa parte del file di esportazione delle impostazioni.
+
+### Aggiornare alla 1.4.1: avvertenze da riaccettare
+
+Se avevi già accettato le avvertenze in una versione precedente (1.3.x o 1.4.0), dopo l'aggiornamento alla **1.4.1**:
+
+1. l'estensione **si ferma** finché non accetti il testo nuovo: niente accesso automatico, niente pulsanti nel registro, niente mantenimento della sessione; l'icona mostra il punto esclamativo rosso;
+2. si aprono da sole le **Impostazioni** con le avvertenze aggiornate (se non succede, fai clic sull'icona dell'estensione);
+3. leggi in particolare il **punto 4** (*La presa visione dei messaggi della Bacheca la fai sempre e solo tu*) e il **punto 5** (il tasto *Prosegui* della CIE);
+4. spunta la casella e premi **Accetto e attivo l'estensione**: tutto riparte subito, anche nelle schede del registro già aperte. Le tue impostazioni restano quelle di prima.
+
+Se invece non le accetti, l'estensione resta disattivata e le Impostazioni ti spiegano come [disinstallarla](#disinstallare-lestensione).
 
 ## Prima configurazione
 
@@ -194,7 +208,7 @@ Quando lo premi, l'estensione:
 
 <img src="docs/img/bacheca-pannello.png" alt="I passi dell'apertura dei file nella Bacheca" width="760">
 
-> **La presa visione la fai sempre tu.** L'estensione non clicca mai l'occhio della colonna *PRESA VISIONE* e non conferma niente al posto tuo: apre soltanto i file, così per ogni messaggio ti resta un clic sull'occhio rosso.
+> **La presa visione la fai sempre tu.** L'estensione non clicca mai l'occhio della colonna *PRESA VISIONE* e non conferma niente al posto tuo: apre soltanto i file, così per ogni messaggio ti resta un clic sull'occhio rosso. Confermare la presa visione vuol dire dichiarare di aver preso conoscenza del messaggio: prima leggi i messaggi e i file che ti riguardano. È scritto anche nelle [avvertenze d'uso](#avvertenze-duso) (punto 4), che accetti per usare l'estensione.
 
 DidUP ricorda che hai aperto il file solo finché non ricarichi la pagina: se nel frattempo il registro si ricarica (per esempio per il [mantenimento della sessione](#mantenimento-della-sessione), dopo 10 minuti senza usarlo), premi di nuovo il pulsante prima di fare la presa visione. Se i file sono documenti da scaricare (non PDF), Chrome li scarica invece di aprirli.
 
@@ -276,13 +290,14 @@ La riga di stato sotto l'interruttore indica l'ultimo controllo, quando ci sarà
 
 ## Versione e informazioni
 
-In cima alle **Impostazioni**, accanto al nome, c'è la **versione** installata (es. `v1.4.0`). Ti serve quando chiedi aiuto o devi controllare di avere l'ultima versione: confrontala con quella dell'[ultima release](https://github.com/madxit/argo_didup_booster/releases/latest). Il pulsante **GitHub** in alto a destra (e il link in fondo alla pagina) apre il progetto, dove trovi gli aggiornamenti e puoi segnalare un problema.
+In cima alle **Impostazioni**, accanto al nome, c'è la **versione** installata (es. `v1.4.1`). Ti serve quando chiedi aiuto o devi controllare di avere l'ultima versione: confrontala con quella dell'[ultima release](https://github.com/madxit/argo_didup_booster/releases/latest). Il pulsante **GitHub** in alto a destra (e il link in fondo alla pagina) apre il progetto, dove trovi gli aggiornamenti e puoi segnalare un problema.
 
 ## Aggiornare l'estensione
 
 1. Scarica ed estrai **`argo_didup_booster-X.Y.Z.zip`** dall'[ultima release](https://github.com/madxit/argo_didup_booster/releases/latest), come al momento dell'installazione. Poi copia **il contenuto** della cartella estratta nella **stessa cartella** usata per l'installazione (`argo_didup_booster`), sostituendo i file. Non caricare la nuova cartella come seconda estensione: le impostazioni non la seguirebbero.
 2. Premi l'icona dell'estensione oppure apri le Impostazioni. L'estensione si accorge che i file sono cambiati e **si ricarica da sola**, poi prosegue con quello che stavi facendo. Nelle schede del registro già aperte i nuovi pulsanti compaiono da soli; se non li vedi, ricarica la pagina.
 3. Se non succede, vai su `chrome://extensions` e premi **Ricarica** (la freccia circolare) su *Argo DidUP Booster*.
+4. Se il testo delle [avvertenze d'uso](#avvertenze-duso) è cambiato (è il caso della **1.4.1**), le Impostazioni te le mostrano di nuovo e l'estensione resta ferma finché non le riaccetti: vedi [Aggiornare alla 1.4.1](#aggiornare-alla-141-avvertenze-da-riaccettare).
 
 ## Disinstallare l'estensione
 
@@ -299,7 +314,7 @@ Con la disinstallazione Chrome cancella le impostazioni dell'estensione: se vuoi
 | Problema | Cosa fare |
 |---|---|
 | L'icona ha un punto esclamativo e si aprono sempre le Impostazioni | Non hai ancora accettato le [avvertenze d'uso](#avvertenze-duso) (oppure manca il codice scuola). Leggile e accettale: fino ad allora l'estensione non fa nulla. |
-| Dopo l'aggiornamento sono spariti i pulsanti e l'accesso automatico | Dalla 1.3.0 vanno accettate le [avvertenze d'uso](#avvertenze-duso): apri le Impostazioni con un clic sull'icona. |
+| Dopo l'aggiornamento sono spariti i pulsanti e l'accesso automatico | Le [avvertenze d'uso](#avvertenze-duso) vanno accettate (dalla 1.3.0) e di nuovo dopo l'aggiornamento alla 1.4.1, che ha un testo nuovo sulla presa visione della Bacheca: apri le Impostazioni con un clic sull'icona e [riaccettale](#aggiornare-alla-141-avvertenze-da-riaccettare). |
 | Al clic sull'icona non succede nulla | Vai su `chrome://extensions` e premi **Ricarica** sull'estensione. Controlla che la *Modalità sviluppatore* sia attiva. |
 | Si aprono le Impostazioni invece di Argo | Manca il **codice scuola**: inseriscilo. |
 | Nella pagina del Ministero non viene scelto il provider | Controlla di aver scelto il **Provider SPID** nelle Impostazioni. Con *"Scelgo ogni volta"* l'elenco viene aperto e scegli tu. |

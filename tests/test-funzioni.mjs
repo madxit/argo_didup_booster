@@ -6,7 +6,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { prepareMockExtension, workDir, killOnExit, DISCLAIMER_OK, CHROME as CHROME_BIN } from './lib/prepare.mjs';
+import { prepareMockExtension, workDir, killOnExit, DISCLAIMER_OK, DISCLAIMER_VERSION, CHROME as CHROME_BIN } from './lib/prepare.mjs';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const EXT = prepareMockExtension();
@@ -232,11 +232,11 @@ await evaluate(`await chrome.storage.local.set({ disclaimer: ${JSON.stringify(DI
 await sleep(2500);
 check(stats.eidPosts[0] === 'SG18328' && stats.idp[0] === 'posteid', 'avvertenze accettate con la pagina di accesso aperta: l\'accesso automatico parte subito');
 resetStats();
-await setStore({ ...base, disclaimer: { accepted: false, version: 1, at: 1 } });
+await setStore({ ...base, disclaimer: { accepted: false, version: DISCLAIMER_VERSION, at: 1 } });
 await navigate(`${BASE}/voti/`, 2500);
 check(stats.eidPosts.length === 0 && !(await toast()), 'avvertenze rifiutate: nessuna azione e nessun avviso nelle pagine di Argo');
 resetStats();
-await setStore({ ...base, disclaimer: { accepted: true, version: 0, at: 1 } });
+await setStore({ ...base, disclaimer: { accepted: true, version: DISCLAIMER_VERSION - 1, at: 1 } });   // es. accettate nella 1.3.x
 await navigate(`${BASE}/voti/`, 2500);
 check(stats.eidPosts.length === 0, 'accettazione di una versione precedente delle avvertenze: va rinnovata, l\'estensione resta ferma');
 
@@ -537,7 +537,7 @@ check(calls.filter(c => c[0] === 'openOptionsPage').length === 2 && !calls.some(
   'avvertenze non accettate: il clic sull\'icona e l\'aggiornamento aprono le impostazioni; nessun accesso, nessun controllo né ricarica delle schede', JSON.stringify(calls.map(c => c[0])));
 check(calls.some(c => c[0] === 'action.setBadgeText' && c[1].text === '!') && calls.some(c => c[0] === 'action.setTitle' && /leggi e accetta le avvertenze/.test(c[1].title)),
   '…e l\'icona lo segnala (badge «!» e descrizione)');
-await evaluate(`await chrome.storage.local.set({ disclaimer: { accepted: false, version: 1, at: 1 } }); window.__calls = [];
+await evaluate(`await chrome.storage.local.set({ disclaimer: { accepted: false, version: ${DISCLAIMER_VERSION}, at: 1 } }); window.__calls = [];
   for (const fn of window.__listeners['runtime.onInstalled']) await fn({ reason: 'update' });
   await window.__listeners['action.onClicked'][0]({ id: 3, url: undefined });`);
 calls = await evaluate(`return window.__calls`);

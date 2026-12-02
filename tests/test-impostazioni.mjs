@@ -5,7 +5,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { prepareMockExtension, workDir, killOnExit, CHROME as CHROME_BIN } from './lib/prepare.mjs';
+import { prepareMockExtension, workDir, killOnExit, DISCLAIMER_VERSION, CHROME as CHROME_BIN } from './lib/prepare.mjs';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const EXT = prepareMockExtension();
@@ -120,6 +120,9 @@ check(dv.open && dv.accept && dv.acceptDisabled && !dv.close && dv.check && dv.i
 check(/non ufficiale/i.test(dv.text) && /Argo Software/.test(dv.text) && /Ministero dell'Istruzione e del Merito \(MIM\)/.test(dv.text) && /senza alcuna garanzia/i.test(dv.text) &&
   /non risponde di errori/i.test(dv.text) && /elenco dei passi/.test(dv.text) && /Issues/.test(dv.text) && dv.issues === 'https://github.com/madxit/argo_didup_booster/issues',
   'avvertenze: software non ufficiale (né Argo né MIM), nessuna garanzia né responsabilità, controllare i passi, segnalazioni nelle Issues di GitHub', dv.issues);
+check(/La presa visione dei messaggi della Bacheca la fai sempre e solo tu/.test(dv.text) && /non clicca mai la colonna «PRESA VISIONE»/.test(dv.text) &&
+  /presa visione che DidUP non accetta/.test(dv.text) && /preme soltanto «Prosegui»/.test(dv.text) && /la presa visione dei messaggi la confermo sempre io/.test(dv.text),
+  'avvertenze (versione 2): presa visione della Bacheca sempre dell\'utente, «Prosegui» della CIE; anche nella casella da spuntare');
 await shot('01-avvertenze-primo-avvio');
 await pressEsc();
 dv = await discView();
@@ -130,7 +133,7 @@ if (!dv.open) { await evaluate(`document.getElementById('disclaimer-reread').cli
 await evaluate(`document.getElementById('disclaimer-decline').click();`);
 await sleep(300);
 dv = await discView(); s = await store();
-check(!dv.open && s.disclaimer && s.disclaimer.accepted === false && s.disclaimer.version === 1 && dv.blocked && dv.inert && !dv.sectionClickable &&
+check(!dv.open && s.disclaimer && s.disclaimer.accepted === false && s.disclaimer.version === DISCLAIMER_VERSION && dv.blocked && dv.inert && !dv.sectionClickable &&
   /disinstallare l'estensione/.test(dv.blockedText) && /Rimuovi da Chrome/.test(dv.blockedText) && /chrome:\/\/extensions/.test(dv.blockedText),
   '«Non accetto»: rifiuto salvato, impostazioni bloccate e istruzioni per disinstallare l\'estensione', JSON.stringify({ ...dv, text: '', blockedText: dv.blockedText.slice(0, 80), d: s.disclaimer }));
 await shot('01-avvertenze-rifiutate');
@@ -151,9 +154,22 @@ await sleep(100);
 await evaluate(`document.getElementById('disclaimer-accept').click();`);
 await sleep(300);
 dv = await discView(); s = await store();
-check(!dv.open && s.disclaimer.accepted === true && s.disclaimer.version === 1 && s.disclaimer.at > 0 && !dv.blocked && !dv.inert && dv.sectionClickable,
+check(!dv.open && s.disclaimer.accepted === true && s.disclaimer.version === DISCLAIMER_VERSION && s.disclaimer.at > 0 && !dv.blocked && !dv.inert && dv.sectionClickable,
   'casella spuntata + «Accetto»: accettazione salvata con la data, impostazioni sbloccate', JSON.stringify({ ...dv, text: '', blockedText: '', d: s.disclaimer }));
 check(/Avvertenze accettate il /.test(await evaluate(`return document.getElementById('disclaimer-status').textContent`)), 'sezione «Avvertenze d\'uso»: indicata la data di accettazione');
+// Aggiornamento da una versione con le avvertenze precedenti (es. 1.3.x, versione 1): vanno accettate di nuovo
+const accettateOra = s.disclaimer;
+await evaluate(`const st = JSON.parse(localStorage.getItem('__mockStore')); st.disclaimer = { accepted: true, version: ${DISCLAIMER_VERSION - 1}, at: 1 };
+  localStorage.setItem('__mockStore', JSON.stringify(st));`);
+await navigate(`${BASE}/ext/options.html`);
+dv = await discView();
+check(dv.open && dv.acceptDisabled && dv.inert && /presa visione dei messaggi della Bacheca/.test(dv.text),
+  'avvertenze accettate in una versione precedente: dopo l\'aggiornamento la finestra si riapre con il testo nuovo e va accettata di nuovo', JSON.stringify({ ...dv, text: '' }));
+await evaluate(`document.getElementById('disclaimer-check').click(); document.getElementById('disclaimer-accept').click();`);
+await sleep(300);
+s = await store();
+check(s.disclaimer.accepted === true && s.disclaimer.version === DISCLAIMER_VERSION && s.disclaimer.at > accettateOra.at - 1 && !(await discView()).inert,
+  '…riaccettate: salvata la versione nuova, impostazioni sbloccate', JSON.stringify(s.disclaimer));
 check(await evaluate(`return !document.getElementById('missing-code-banner').hidden && document.activeElement.id === 'codiceScuola'`), 'banner "codice scuola mancante" visibile e campo a fuoco');
 await shot('01-options-vuote');
 

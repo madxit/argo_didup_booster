@@ -3,7 +3,7 @@
 // il nome viene dirottato su un server HTTPS locale con un certificato usa e getta.
 // Non serve Internet. Richiede openssl.
 import { launch, sleep, waitFor } from './lib/cdp-pipe.mjs';
-import { copyExtension, workDir, TESTS, DISCLAIMER_OK } from './lib/prepare.mjs';
+import { copyExtension, workDir, TESTS, DISCLAIMER_OK, DISCLAIMER_VERSION } from './lib/prepare.mjs';
 import https from 'node:https';
 import { execFileSync } from 'node:child_process';
 import { readFileSync, rmSync, writeFileSync, existsSync } from 'node:fs';
@@ -72,7 +72,7 @@ try {
   if (dlgOpen) await oEval(`(() => { document.getElementById('disclaimer-check').click(); document.getElementById('disclaimer-accept').click(); })()`);
   const barAfter = await waitFor(() => nEval(barShown), { label: 'pulsanti dopo l\'accettazione', timeout: 8000 }).catch(() => false);
   const accepted = await swEval(`chrome.storage.local.get('disclaimer').then(x => x.disclaimer)`);
-  check('avvertenze accettate nelle impostazioni: i pulsanti compaiono subito nel registro già aperto', Boolean(barAfter) && accepted && accepted.accepted === true && accepted.version === 1, JSON.stringify(accepted));
+  check('avvertenze accettate nelle impostazioni: i pulsanti compaiono subito nel registro già aperto', Boolean(barAfter) && accepted && accepted.accepted === true && accepted.version === DISCLAIMER_VERSION, JSON.stringify(accepted));
   await b.send('Target.closeTarget', { targetId: nT });
 
   await swEval(`chrome.storage.local.set({ disclaimer: ${JSON.stringify(DISCLAIMER_OK)}, codiceScuola: 'SG18328', autoLogin: false, keepAliveEnabled: false, guidaPulsanti: false, guidaArgomenti: false })`);
