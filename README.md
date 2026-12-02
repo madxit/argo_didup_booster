@@ -4,10 +4,11 @@
 
 Estensione per **Google Chrome** pensata per i docenti che usano il registro elettronico **Argo DidUP**. Con un clic:
 
-- **Accesso automatico.** L'estensione compila il codice scuola, spunta «Ricordami», sceglie SPID (con il tuo provider) o CIE e ti porta all'autenticazione. A te resta solo confermare con l'app del provider o con la CIE.
+- **Accesso automatico.** L'estensione compila il codice scuola, spunta «Ricordami», sceglie SPID (con il tuo provider) o CIE e ti porta all'autenticazione. A te resta solo confermare con l'app del provider o con la CIE; con la CIE, dopo il QR code preme anche **Prosegui**.
 - **Firma ora** oppure **Firma ore di oggi.** Un pulsante nella barra del registro trova la tua lezione leggendo gli orari dalla pagina e la firma; se preferisci, firma in una volta tutte le tue ore della giornata. Nelle classi articolate e in compresenza firma la **tua** riga, non quella del collega. Se l'ora non è in corso, prima ti chiede il permesso.
 - **Appello.** Un pulsante nella barra del registro apre l'appello della lezione più vicina all'ora attuale, da qualsiasi schermata.
 - **Argomenti e compiti.** Mentre modifichi una lezione, inserisci con un clic gli argomenti (in *Attività svolta*) e i compiti (in *Compiti*) che hai preparato per ogni disciplina.
+- **File dei Messaggi Bacheca.** Un pulsante sopra la colonna *File* apre il primo file di ogni messaggio con la presa visione ancora da fare, così ti resta solo da cliccare l'occhio rosso. **La presa visione la fai sempre tu**: l'estensione non la clicca mai.
 - **Sessione sempre attiva.** Quando non usi il registro da qualche minuto, l'estensione ricarica la pagina e la sessione riparte, anche con la scheda in secondo piano. Mentre lavori non succede mai.
 
 Ogni funzione si può togliere dalle impostazioni. La prima volta che le incontri nel registro, una breve guida spiega cosa fanno.
@@ -82,7 +83,8 @@ Le impostazioni si aprono con un clic sull'icona quando sei già nel registro, o
 
 1. **Codice scuola Argo**: obbligatorio. Finché manca, l'icona mostra un punto esclamativo rosso.
 2. **Entro con**: *SPID* oppure *CIE*.
-3. **Provider SPID**: lo stesso che scegli nella pagina del Ministero (Poste ID, Aruba ID, InfoCert ID, …). Con *"Scelgo ogni volta"* l'estensione apre l'elenco dei provider e lascia scegliere a te.
+3. **Provider SPID** (compare solo con *SPID*): lo stesso che scegli nella pagina del Ministero (Poste ID, Aruba ID, InfoCert ID, …). Con *"Scelgo ogni volta"* l'estensione apre l'elenco dei provider e lascia scegliere a te.
+   **Clicca in automatico sul tasto "Prosegui" una volta autenticati con CIE** (compare solo con *CIE*, attiva in modo predefinito): vedi [Accesso automatico con SPID o CIE](#accesso-automatico-con-spid-o-cie).
 4. **Accesso automatico**: con l'opzione attiva l'accesso parte appena si apre la pagina di accesso di Argo. Con l'opzione spenta parte solo quando premi l'icona.
 5. **Spunta «Ricordami»** (attiva in modo predefinito): spunta la casella *Ricordami* della pagina di accesso di Argo. Senza, dopo circa un'ora Argo chiede di nuovo SPID o CIE; con *Ricordami* rinnova l'accesso da solo. **Spegnila su un computer usato anche da altri**, per esempio il PC dell'aula.
 6. **Cognome** e **Nome** del docente (in due campi separati): scrivili come compaiono nella colonna *Docente* del registro (es. `ROSSI MARIO` → cognome `ROSSI`, nome `MARIO`). Maiuscole, accenti e apostrofi non contano. Servono a riconoscere le tue righe: **senza, Firma e Appello restano disattivati** e i loro pulsanti non compaiono nel registro. Se arrivi da una versione precedente, il vecchio campo unico viene diviso da solo: controlla che la divisione sia giusta.
@@ -110,7 +112,8 @@ Quando premi l'icona fuori dal registro, l'estensione:
 1. apre `https://www.portaleargo.it/voti/`;
 2. nella pagina di Argo inserisce il **codice scuola**, spunta **Ricordami** (se l'opzione è attiva) e preme **SPID - CIE - EIDAS**;
 3. nella pagina del Ministero (`eid.istruzione.it`) sceglie il **tuo provider SPID** oppure **Entra con CIE**;
-4. se dopo SPID hai **più profili Argo**, sceglie quello del tuo codice scuola.
+4. con la **CIE**, dopo che hai inquadrato il QR code con l'app CieID, nella pagina del Ministero dell'Interno (`idserver.servizicie.interno.gov.it/idp/profile/SAML2/POST/SSO?execution=…`) preme **Prosegui**. Lo fa solo se in *Impostazioni → Scuola e accesso* c'è *Entro con CIE* con la casella **Clicca in automatico sul tasto "Prosegui"…** spuntata, se l'accesso è partito da Argo da meno di 10 minuti e se la richiesta è per il Ministero dell'Istruzione; una volta sola per pagina, e mai su *Annulla*;
+5. se dopo SPID hai **più profili Argo**, sceglie quello del tuo codice scuola.
 
 A te resta l'autenticazione sull'app del provider o con la CIE. *Ricordami* viene spuntato anche quando premi tu **SPID - CIE - EIDAS**.
 
@@ -160,7 +163,8 @@ Con *Firma ore di oggi* l'estensione:
 1. clicca **Home** e legge le tue lezioni di oggi;
 2. ti mostra l'**elenco delle ore non ancora firmate** (es. *3A 1ª, 2ª · 4B 3ª · 5C 5ª*) e chiede una sola conferma: con **Non firmare**, o chiudendo il pannello, non tocca nulla;
 3. entra nel registro di ogni classe, una alla volta, e clicca l'icona arancione *da firmare* delle **tue** righe, con le stesse regole di *Firma ora* (mai un'ora già firmata, mai la riga di un collega);
-4. alla fine riepiloga le ore firmate. Se un'ora non si può firmare (per esempio nel registro è assegnata a un collega) la salta, firma le altre e ti dice quale resta da firmare a mano.
+4. finito il giro delle classi **torna alla Home** di DidUP (solo *Firma ore di oggi*: *Firma ora* resta nel registro della classe);
+5. riepiloga le ore firmate. Se un'ora non si può firmare (per esempio nel registro è assegnata a un collega) la salta, firma le altre e ti dice quale resta da firmare a mano.
 
 Tieni presente che firma anche le ore non ancora iniziate: usala se nella tua scuola è permesso firmare in anticipo.
 
@@ -174,13 +178,33 @@ DidUP attiva il pulsante *Appello* solo quando l'ora è firmata da te, a meno ch
 
 Quando qualcosa non va, il passo in **rosso** dice esattamente cosa è stato cliccato e cosa non è stato trovato. Copialo se devi chiedere aiuto.
 
+### File dei Messaggi Bacheca
+
+In DidUP, per confermare la **presa visione** di un messaggio con allegati bisogna prima aprire almeno un suo file. Quando i messaggi sono tanti e molti non ti riguardano direttamente, aprirli uno per uno richiede tempo. Nella schermata **Messaggi Bacheca**, sopra l'intestazione **File** della tabella, l'estensione aggiunge un piccolo pulsante rotondo (un foglio con una freccia). Passando sopra con il mouse compare la scritta *«Apri file per messaggi per i quali non è ancora stata fatta la presa visione»*.
+
+<img src="docs/img/bacheca-pulsante.png" alt="Il pulsante sopra la colonna File dei Messaggi Bacheca" width="760">
+
+Quando lo premi, l'estensione:
+
+1. cerca i messaggi con la presa visione **ancora da fare**, cioè con l'occhio **rosso** nella colonna *PRESA VISIONE* (non quelli con l'occhio verde, già confermati, né quelli senza presa visione);
+2. ti mostra l'elenco e chiede conferma (**Apri i file** / **Annulla**);
+3. per ogni messaggio clicca l'icona della colonna **File**, nell'elenco degli allegati clicca il **primo file** e torna ai Messaggi Bacheca con **Indietro**. Il file si apre in una **nuova scheda in secondo piano**, così resti sul registro;
+4. salta i messaggi senza file (la presa visione si può fare subito) e quelli di cui hai già aperto un file;
+5. alla fine ti ricorda di fare la presa visione.
+
+<img src="docs/img/bacheca-pannello.png" alt="I passi dell'apertura dei file nella Bacheca" width="760">
+
+> **La presa visione la fai sempre tu.** L'estensione non clicca mai l'occhio della colonna *PRESA VISIONE* e non conferma niente al posto tuo: apre soltanto i file, così per ogni messaggio ti resta un clic sull'occhio rosso.
+
+DidUP ricorda che hai aperto il file solo finché non ricarichi la pagina: se nel frattempo il registro si ricarica (per esempio per il [mantenimento della sessione](#mantenimento-della-sessione), dopo 10 minuti senza usarlo), premi di nuovo il pulsante prima di fare la presa visione. Se i file sono documenti da scaricare (non PDF), Chrome li scarica invece di aprirli.
+
 ### Scegliere le funzioni e rivedere la guida
 
-Nelle **Impostazioni → Funzioni nel registro** scegli quali funzioni l'estensione aggiunge al registro: la **firma**, l'**Appello**, **Argomenti e compiti**. Quelle spente spariscono subito, anche dal registro già aperto; se spegni firma e Appello, nella barra di DidUP non resta nessun pulsante. Nella riga della firma scegli anche la modalità: **Firma ora** oppure [**Firma ore di oggi**](#firma-ore-di-oggi).
+Nelle **Impostazioni → Funzioni nel registro** scegli quali funzioni l'estensione aggiunge al registro: la **firma**, l'**Appello**, **Argomenti e compiti** e **Apri file nei Messaggi Bacheca**. Quelle spente spariscono subito, anche dal registro già aperto; se spegni firma e Appello, nella barra di DidUP non resta nessun pulsante. Nella riga della firma scegli anche la modalità: **Firma ora** oppure [**Firma ore di oggi**](#firma-ore-di-oggi).
 
 Firma e Appello richiedono **cognome e nome del docente** (*Scuola e accesso*): finché mancano, i due interruttori sono bloccati e un avviso lo ricorda.
 
-Nella stessa sezione ci sono le caselle della **guida**: una per i pulsanti della barra, una per *Argomenti e compiti*. Dopo che la guida è stata mostrata la casella si spegne da sola; spuntala per rivederla la prossima volta.
+Nella stessa sezione ci sono le caselle della **guida**: una per i pulsanti della barra, una per *Argomenti e compiti*, una per il pulsante della *Bacheca*. Dopo che la guida è stata mostrata la casella si spegne da sola; spuntala per rivederla la prossima volta.
 
 <img src="docs/img/impostazioni-funzioni.png" alt="Impostazioni: funzioni nel registro e guida" width="760">
 
@@ -252,7 +276,7 @@ La riga di stato sotto l'interruttore indica l'ultimo controllo, quando ci sarà
 
 ## Versione e informazioni
 
-In cima alle **Impostazioni**, accanto al nome, c'è la **versione** installata (es. `v1.3.1`). Ti serve quando chiedi aiuto o devi controllare di avere l'ultima versione: confrontala con quella dell'[ultima release](https://github.com/madxit/argo_didup_booster/releases/latest). Il pulsante **GitHub** in alto a destra (e il link in fondo alla pagina) apre il progetto, dove trovi gli aggiornamenti e puoi segnalare un problema.
+In cima alle **Impostazioni**, accanto al nome, c'è la **versione** installata (es. `v1.4.0`). Ti serve quando chiedi aiuto o devi controllare di avere l'ultima versione: confrontala con quella dell'[ultima release](https://github.com/madxit/argo_didup_booster/releases/latest). Il pulsante **GitHub** in alto a destra (e il link in fondo alla pagina) apre il progetto, dove trovi gli aggiornamenti e puoi segnalare un problema.
 
 ## Aggiornare l'estensione
 
@@ -286,6 +310,9 @@ Con la disinstallazione Chrome cancella le impostazioni dell'estensione: se vuoi
 | Dopo circa un'ora Argo chiede di nuovo SPID o CIE | Controlla che in *Impostazioni → Scuola e accesso* sia attiva **Spunta «Ricordami»** e rifai l'accesso una volta: da lì in poi Argo rinnova l'accesso da solo. La riga di stato in *Impostazioni → Sessione* dice quando e perché la sessione è scaduta. |
 | Il registro si è ricaricato da solo | È il mantenimento della sessione: succede solo dopo 10 minuti senza usarlo e mai con una finestra di DidUP aperta. Puoi spegnerlo in *Impostazioni → Sessione*. |
 | Non vedo i pulsanti Firma e Appello | Controlla di aver scritto **Cognome** e **Nome** in *Impostazioni → Scuola e accesso*: senza, restano disattivati. Poi controlla che siano attivi in *Impostazioni → Funzioni nel registro*. Compaiono nella barra in alto del registro dopo l'accesso; se la barra è nascosta (schermata ingrandita) stanno in basso a destra. Prova a cambiare posizione o a ricaricare la pagina. |
+| Il pulsante della Bacheca non compare | Controlla che *Apri file nei Messaggi Bacheca* sia attivo in *Impostazioni → Funzioni nel registro*. Compare solo nella schermata **Messaggi Bacheca** (menu *Bacheca*), quando la tabella ha le colonne *File* e *PRESA VISIONE*. |
+| La presa visione non viene accettata dopo aver aperto i file | Se nel frattempo la pagina del registro si è ricaricata, DidUP non ricorda più i file aperti: premi di nuovo il pulsante della Bacheca, poi fai la presa visione. |
+| Con la CIE l'estensione non preme «Prosegui» | Controlla in *Impostazioni → Scuola e accesso* di avere *Entro con CIE* e la casella *Clicca in automatico sul tasto "Prosegui"…* spuntata. L'estensione lo preme solo se l'accesso è partito da Argo da meno di 10 minuti. |
 | Il pulsante «Argomenti e compiti» non compare | Controlla che sia attivo in *Impostazioni → Funzioni nel registro*. Compare solo nella schermata di **modifica** di una lezione, a destra sulla riga di *Registro di classe · Docenti ed alunni*. |
 | Voglio rivedere la guida | Spunta la casella della guida in *Impostazioni → Funzioni nel registro*. |
 | Un passo in rosso nel pannello | Leggi cosa non è stato trovato e controlla di essere nel registro DidUP. Se DidUP è cambiato, segnala il messaggio su [GitHub](https://github.com/madxit/argo_didup_booster/issues). |
@@ -295,10 +322,11 @@ Con la disinstallazione Chrome cancella le impostazioni dell'estensione: se vuoi
 - **Dove restano i dati.** Impostazioni, discipline, argomenti e compiti restano **solo nel tuo browser** (memoria locale di Chrome). L'estensione non usa server propri e non invia dati a terzi.
 - **Niente password.** L'estensione **non legge e non salva** password o credenziali SPID/CIE: l'autenticazione la fai sempre tu sull'app del provider o con la CIE.
 - **Uso del registro.** Per il mantenimento della sessione l'estensione annota solo **l'ora** dell'ultimo clic, tasto o movimento del mouse nella pagina del registro, non cosa hai cliccato o scritto. L'informazione resta nella pagina.
-- **Su quali siti lavora.** Agisce solo su `portaleargo.it` e su `eid.istruzione.it` (la pagina di accesso del Ministero).
+- **Su quali siti lavora.** Agisce solo su `portaleargo.it`, su `eid.istruzione.it` (la pagina di accesso del Ministero) e, per il tasto *Prosegui* della CIE, su `idserver.servizicie.interno.gov.it` (pagine della CIE).
+- **File della Bacheca.** Gli indirizzi dei file li fornisce DidUP; l'estensione li apre in una nuova scheda senza leggerli né salvarli.
 - **Permessi richiesti:**
   - `storage` per salvare le impostazioni;
-  - `scripting` e `activeTab` per Firma, Appello e il controllo della sessione nella scheda del registro;
+  - `scripting` e `activeTab` per Firma, Appello e il controllo della sessione nella scheda del registro (le nuove schede dei file della Bacheca non richiedono permessi aggiuntivi);
   - `alarms` per il controllo della sessione ogni minuto;
   - `clipboardWrite` per copiare un argomento o un compito negli appunti quando non può essere inserito.
 

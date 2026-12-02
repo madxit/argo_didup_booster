@@ -18,7 +18,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 const SETTINGS = {
   schemaVersion: 2, disclaimer: DISCLAIMER_OK, codiceScuola: 'SG12345', docenteCognome: 'ROSSI', docenteNome: 'MARIO', loginMethod: 'spid', spidProvider: 'posteid',
-  autoLogin: true, ricordami: true, keepAliveEnabled: true, buttonsPosition: 'right', buttonsTheme: 'argo', guidaPulsanti: false, guidaArgomenti: false,
+  autoLogin: true, ricordami: true, keepAliveEnabled: true, buttonsPosition: 'right', buttonsTheme: 'argo', guidaPulsanti: false, guidaArgomenti: false, guidaBacheca: false,
   discipline: [
     { nome: 'Informatica', argomenti: ['Algoritmi e diagrammi di flusso', 'Variabili e tipi di dato', 'Strutture di selezione', 'Cicli for e while', 'Array e matrici'],
       compiti: ['Esercizi 1-5 pag. 32', 'Scrivere il diagramma di flusso del problema 3'] },
@@ -80,7 +80,7 @@ const server = http.createServer((req, res) => {
   if (url.pathname === '/voti/') { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); return res.end(REGISTRO); }
   if (url.pathname === '/voti/app') {
     res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
-    return res.end(MOCK.replace('</body>', ['page-bridge.js', 'mock-chrome.js', 'settings.js', 'content-common.js', 'sessione.js', 'azioni.js', 'toolbar.js']
+    return res.end(MOCK.replace('</body>', ['page-bridge.js', 'mock-chrome.js', 'settings.js', 'content-common.js', 'sessione.js', 'azioni.js', 'toolbar.js', 'bacheca.js']
       .map(f => `<script src="/ext/${f}"></script>`).join('') + '</body>'));
   }
   res.writeHead(404); res.end();
@@ -217,6 +217,31 @@ await didup({ signed: ['3A#1', '3A#2'] });
 await tb(`root.querySelector('[data-action="appello"]').click()`);
 await waitResult();
 await shotPanel('pannello-errore.png');
+
+// Messaggi Bacheca: pulsante sopra la colonna «File» (con la scritta) e passi dell'apertura dei file
+await didup({ start: 'bacheca', delay: 150 }, {}, 1500);
+const bb = await evaluate(`const r = document.querySelector('[data-argo-assistant="bacheca"]').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 };`);
+await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: Math.round(bb.x), y: Math.round(bb.y) });
+await sleep(300);
+{
+  const { data } = await send('Page.captureScreenshot', { format: 'png', clip: { x: 200, y: 58, width: 900, height: 330, scale: 1 } });
+  fs.writeFileSync(path.join(OUT, 'bacheca-pulsante.png'), Buffer.from(data, 'base64'));
+  console.log('  ✔', path.join('docs', 'img', 'bacheca-pulsante.png'));
+}
+await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 5, y: 600 });
+await evaluate(`window.__sendMessageReply = { ok: true }; document.querySelector('[data-argo-assistant="bacheca"]').shadowRoot.querySelector('.b').click();
+  for (let i = 0; i < 150; i++) {
+    await new Promise(r => setTimeout(r, 100));
+    const run = document.querySelector('[data-argo-assistant="bacheca-run"]'); if (!run) continue;
+    const ask = run.shadowRoot.querySelector('.askbox'); if (ask && !ask.hidden) run.shadowRoot.querySelector('.yes').click();
+    const res = run.shadowRoot.querySelector('.result'); if (res && !res.hidden) return;
+  }`);
+await sleep(300);
+{
+  const { data } = await send('Page.captureScreenshot', { format: 'png', clip: { x: 200, y: 58, width: 900, height: 582, scale: 1 } });
+  fs.writeFileSync(path.join(OUT, 'bacheca-pannello.png'), Buffer.from(data, 'base64'));
+  console.log('  ✔', path.join('docs', 'img', 'bacheca-pannello.png'));
+}
 await send('Emulation.clearTimezoneOverride').catch(() => send('Emulation.setTimezoneOverride', { timezoneId: '' }));
 
 // ---------------- impostazioni ----------------

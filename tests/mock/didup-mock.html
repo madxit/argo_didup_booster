@@ -23,6 +23,19 @@
   .x-btn-disabled { opacity: .4; }
   .x-fieldset{display:block;position:relative;overflow:hidden} .x-fieldset-header{overflow:hidden} .x-fieldset-header-text{float:left}
   .x-message-box { position: fixed; top: 100px; left: 300px; background: #fff; border: 2px solid #c00; padding: 20px; }
+  /* Bacheca (come ListaMessaggiBachecaNuovaView e GrigliaAllegatiPerDownloadView) */
+  .main-header-section-clean { font-size: 18px; font-weight: 600; color: #234e66; }
+  .bacheca-top { display: flex; align-items: center; padding: 10px; } .bacheca-top > div { flex: 1; }
+  .bacheca-ordina { padding: 0 10px; height: 30px; display: flex; align-items: center; gap: 14px; }
+  .gridPanelDefaultBorder { margin: 20px; border: 1px solid #ccc; }
+  .x-grid-header-ct { display: flex; background: #f3f5f8; }
+  .x-column-header { box-sizing: border-box; padding: 6px; font-weight: 600; border-right: 1px solid #ddd; }
+  .bacheca .x-grid-view { max-height: 360px; overflow-y: auto; }
+  .bacheca table.x-grid-item, .bacheca table.x-grid-item tbody { display: block; } .bacheca td.x-grid-cell { height: 40px; box-sizing: border-box; overflow: hidden; }
+  a.file-icon { display: inline-block; width: 20px; height: 24px; background: #1f5c8b; border-radius: 3px; cursor: pointer; }
+  .icon-presa-visione, .icon-presa-visione-check { display: inline-block; width: 22px; height: 16px; border-radius: 50%; }
+  .icon-presa-visione { background: #ea5c47; } .icon-presa-visione-check { background: #7abb63; }
+  .btn-grey { display: inline-block; padding: 6px 12px; border: 1px solid #aaa; background: #eee; cursor: pointer; }
 </style></head>
 <body>
 <div class="x-panel header" id="headerpnl-1"><div class="header-sub-div"><div class="logo_programma cursor-pointer"></div><div class="intestazione" id="intestazioneId">ITT di prova</div></div>
@@ -48,15 +61,26 @@
     // come in DidUP, la riga ha l'icona «+» e il testo «prevista per un altro docente»
     righeAltrui: [],
     // icone senza testo (aria-label vuoto): la riga si può riconoscere solo dal nome nella colonna «Docente»
-    senzaEtichette: false
+    senzaEtichette: false,
+    // Bacheca: messaggi della schermata «Messaggi Bacheca» (pv: presa visione richiesta; pvFatta: confermata)
+    messaggi: [
+      { data: '2026-11-20', categoria: 'Circolari', oggetto: 'Circolare n. 101 - Assemblea sindacale', file: ['circolare_101.pdf', 'modulo_adesione.docx'], pv: true, pvFatta: false },
+      { data: '2026-11-19', categoria: 'Circolari', oggetto: 'Convocazione collegio docenti', file: ['convocazione.pdf'], pv: true, pvFatta: true },
+      { data: '2026-11-18', categoria: 'Avvisi', oggetto: 'Avviso senza allegati', file: [], pv: true, pvFatta: false },
+      { data: '2026-11-17', categoria: 'Genitori', oggetto: 'Comunicazione alle famiglie', file: ['famiglie.pdf'], pv: false, pvFatta: false },
+      { data: '2026-11-16', categoria: 'Circolari', oggetto: 'Circolare n. 99 - Uscita didattica', file: ['circolare_99.pdf'], pv: true, pvFatta: false }
+    ],
+    bufferRows: 0,          // > 0: come Ext, la tabella disegna solo alcune righe alla volta
+    openSelf: false         // come la web app di DidUP: window.open(url, '_self')
   };
   const cfg = Object.assign({}, DEFAULT, JSON.parse(decodeURIComponent(location.hash.slice(1) || '%7B%7D')));
   const signed = new Set(cfg.signed);
-  const log = window.__didup = { homeClicks: 0, apiHome: 0, signClicks: [], unsignAttempts: 0, otherClicks: 0, opened: [], appelloOpened: 0, cfg };
+  const log = window.__didup = { homeClicks: 0, apiHome: 0, signClicks: [], unsignAttempts: 0, otherClicks: 0, opened: [], appelloOpened: 0, cfg,
+    bachecaFileClicks: [], allegatoClicks: [], presaVisioneClicks: 0, bachecaBack: 0, allegatiBack: 0, windowOpens: [] };
   let seq = 1000;
   const nextId = x => `${x}-${++seq}`;
   const $d = document.getElementById('desktop');
-  const views = { dashboard: null, registro: null, appello: null };
+  const views = { dashboard: null, registro: null, appello: null, bacheca: null, allegati: null };
   let stato = null;                        // registro aperto: { classe, numOra }
 
   // ---- maschera di caricamento (come Ext) ----
@@ -80,10 +104,11 @@
   menu.addEventListener('click', e => {               // Ext: listener "click" sull'elemento della treelist
     const li = e.target.closest('.x-treelist-item');
     if (li && li.dataset.menu === 'home') { log.homeClicks++; if (!cfg.homeClickBroken) cleanDesktopAndShowHome(); }
+    if (li && li.dataset.menu === 'bacheca') openBacheca();
   });
 
   function destroyAll() {
-    for (const k of Object.keys(views)) { if (views[k]) views[k].remove(); views[k] = null; }
+    for (const k of Object.keys(views)) { if (views[k] && views[k].remove) views[k].remove(); views[k] = null; }
     $d.textContent = '';
     stato = null;
   }
@@ -220,6 +245,98 @@
     });
   }
 
+  // ---- Bacheca: «Messaggi Bacheca» (bachecamainview, card layout) ----
+  const COLS = [['datGiorno', 'Data', 110], ['desCategoria', 'Categoria', 130], ['desDocumento', 'Num.<br>Doc.', 70], ['desMessaggio', 'Messaggio', 0],
+    ['numAllegati', 'File', 70], ['desUrl', 'Url', 70], ['desMittente', 'Autore', 120], ['docentiPv', 'PRESA<br>VISIONE', 80], ['datScadenzaAdesione', 'Scadenza<br>Adesione', 110]]
+    .map(([dataIndex, text, width], i) => ({ dataIndex, text, width, id: `gridcolumn-${2001 + i}` }));
+  const msgData = cfg.messaggi.map((m, i) => ({ pk: 'msg' + i, datGiorno: m.data, desCategoria: m.categoria, desMessaggio: m.oggetto, desDocumento: String(100 + i),
+    desMittente: 'DIRIGENTE', numAllegati: m.file.length, fileAllegati: m.file.join(','), docentiPv: m.pv, docentiPvConfermata: m.pvFatta, downloadEffettuato: false, file: m.file }));
+  let msgRecsCache = null;   // (rec è definita più sotto)
+  const msgRecsAll = () => msgRecsCache || (msgRecsCache = msgData.map(d => rec(d)));
+  let bufStart = 0;
+  const colStyle = c => c.width ? `width:${c.width}px;flex:none` : 'flex:1';
+  function cellHtml(c, d) {
+    if (c.dataIndex === 'numAllegati') return d.numAllegati ? `<a class="file-icon file-icon-sm argo-blue-bgcolor cursor-pointer" data-type="${d.numAllegati}"></a>` : '';
+    if (c.dataIndex === 'docentiPv') {
+      if (d.docentiPv && d.docentiPvConfermata) return `<a style='text-decoration: none !important;' href='javascript:void(0)'><span style='font-size:35px;color:#7abb63;padding-left:12px' class='icon-presa-visione-check'></span></a>`;
+      if (d.docentiPv) return `<a style='text-decoration: none !important;' href='javascript:void(0)'><span style='font-size:18px;color:#ea5c47' class='icon-presa-visione fontSize-25'></span></a>`;
+      return '';
+    }
+    if (c.dataIndex === 'desUrl' || c.dataIndex === 'datScadenzaAdesione') return '';
+    return String(d[c.dataIndex] ?? '');
+  }
+  function renderMessaggi() {
+    const grid = views.bacheca.querySelector('.x-grid');
+    const n = cfg.bufferRows > 0 ? cfg.bufferRows : msgData.length;
+    grid.querySelector('.x-grid-view').innerHTML = msgData.map((d, i) => i < bufStart || i >= bufStart + n ? '' :
+      `<table class="x-grid-item" data-recordindex="${i}" style="width:100%"><tbody><tr class="x-grid-row" style="display:flex">` +
+      COLS.map(c => `<td class="x-grid-cell x-grid-td x-grid-cell-${c.id}" data-columnid="${c.id}" style="${colStyle(c)}"` +
+        (c.dataIndex === 'numAllegati' && d.numAllegati ? ` data-qtip="${d.fileAllegati}"` : c.dataIndex === 'docentiPv' && d.docentiPv && !d.docentiPvConfermata ? ' data-qtip="Conferma presa visione"' : '') +
+        `><div class="x-grid-cell-inner">${cellHtml(c, d)}</div></td>`).join('') + `</tr></tbody></table>`).join('');
+  }
+  function openBacheca() {
+    destroyAll();
+    withMask(() => {
+      const v = document.createElement('div');
+      v.id = nextId('bachecamainview');
+      v.className = 'bacheca';
+      v.innerHTML = `<div id="${nextId('listamessaggibachecanuovaview')}" class="lista">
+          <div class="bacheca-top"><div><div class="main-header-section-clean">Messaggi Bacheca</div></div>
+            <a class="x-btn btn-grey" id="${nextId('button')}" role="button"><span class="x-btn-inner">Indietro</span></a></div>
+          <div class="bacheca-ordina"><span>Ordina messaggi per</span>${['Data', 'Categoria', 'Messaggio', 'Inserimento', 'Documento'].map(t => `<label><input type="radio" name="ord">${t}</label>`).join('')}</div>
+          <div class="x-panel x-grid gridPanelDefaultBorder" id="${nextId('gridpanel')}"><div class="x-grid-header-ct">` +
+            COLS.map(c => `<div class="x-column-header" id="${c.id}" style="${colStyle(c)}"><div class="x-column-header-inner"><div class="x-column-header-text"><span class="x-column-header-text-inner">${c.text}</span></div></div></div>`).join('') +
+          `</div><div class="x-grid-view"></div></div></div>`;
+      $d.appendChild(v);
+      views.bacheca = v;
+      renderMessaggi();
+      v.querySelector('.bacheca-top .btn-grey').addEventListener('click', () => { log.bachecaBack++; cleanDesktopAndShowHome(); });   // handler 'back': esce dalla bacheca
+      v.querySelector('.x-grid').addEventListener('click', e => {      // cellClick: 'rowClickBacheca'
+        const td = e.target.closest('td'); const row = e.target.closest('.x-grid-item');
+        if (!td || !row) return;
+        const d = msgData[Number(row.dataset.recordindex)];
+        const col = COLS.find(c => c.id === td.dataset.columnid);
+        if (col.dataIndex === 'numAllegati' && e.target.nodeName === 'A') { log.bachecaFileClicks.push(d.pk); openAllegati(d); }
+        if (col.dataIndex === 'docentiPv' && e.target.nodeName === 'SPAN' && d.docentiPv && !d.docentiPvConfermata) {
+          log.presaVisioneClicks++;                        // confermaPresaVisione: in DidUP la conferma vera
+          d.docentiPvConfermata = true; renderMessaggi();
+        }
+      });
+    });
+  }
+  function openAllegati(msg) {
+    withMask(() => {
+      views.bacheca.querySelector('.lista').classList.add('x-hidden-display');   // push: la lista resta, nascosta
+      const a = document.createElement('div');
+      a.id = nextId('grigliaallegatiperdownloadview');
+      a.innerHTML = `<div class="padding-l-r-t" style="display:flex;padding:10px"><div style="flex:1"><div class="title-3 bolder">Lista Allegati del Messaggio</div></div>
+          <a class="x-btn btn-grey" id="${nextId('button')}" role="button"><span class="x-btn-inner">Indietro</span></a></div>
+        <div class="x-panel x-grid" id="${nextId('gridpanel')}"><div class="x-grid-header-ct"><div class="x-column-header" id="gridcolumn-a1" style="width:200px">Allegato</div>
+          <div class="x-column-header" id="gridcolumn-a2" style="flex:1">Descrizione</div></div><div class="x-grid-view">` +
+        msg.file.map((f, i) => `<table class="x-grid-item" data-recordindex="${i}" style="width:100%"><tbody><tr class="x-grid-row" style="display:flex">
+          <td class="x-grid-cell" data-columnid="gridcolumn-a1" style="width:200px"><div class="x-grid-cell-inner"><a href='javascript:void(0)' alt ='${f}'>${f}</a></div></td>
+          <td class="x-grid-cell" data-columnid="gridcolumn-a2" style="flex:1"><div class="x-grid-cell-inner">Allegato ${i + 1}</div></td></tr></tbody></table>`).join('') + `</div></div>`;
+      views.bacheca.appendChild(a);
+      views.allegati = a;
+      views.allegatiMsg = msg;
+      a.querySelector('.btn-grey').addEventListener('click', () => {   // handler 'pop'
+        log.allegatiBack++;
+        a.remove(); views.allegati = null;
+        views.bacheca.querySelector('.lista').classList.remove('x-hidden-display');
+      });
+      a.querySelector('.x-grid').addEventListener('click', e => {      // cellClick: 'scaricaAllegato'
+        if (e.target.nodeName !== 'A') return;
+        const nome = e.target.textContent;
+        log.allegatoClicks.push(`${msg.pk}:${nome}`);
+        setTimeout(() => {                                 // richiediurlallegato → openDownloadFile
+          msg.downloadEffettuato = true;
+          log.windowOpens.push(nome);
+          window.open('https://files.example.test/' + encodeURIComponent(nome), cfg.openSelf ? '_self' : '_blank');
+        }, cfg.delay);
+      });
+    });
+  }
+
   // ---- oggetti Ext/WSX letti da page-bridge.js ----
   const rec = data => ({ get: f => data[f], getData: () => data, data });
   window.Ext = {
@@ -241,6 +358,22 @@
             nominativoDocente: r.docente, anagrafePK: r.mine ? 'me' : 'other', flgPresente: r.firmata ? 'S' : 'N' })) } }) }];
       }
       if (sel === 'appello-classe-view' && views.appello) return [{ isVisible: () => true }];
+      if (sel === 'listamessaggibachecanuovaview' && views.bacheca) {
+        const lista = views.bacheca.querySelector('.lista');
+        const gridEl = lista.querySelector('.x-grid');
+        const grid = { isVisible: () => true, el: { dom: gridEl }, getStore: () => ({ getRange: () => msgRecsAll(), getAt: i => msgRecsAll()[i] }),
+          getColumns: () => COLS.map(c => ({ dataIndex: c.dataIndex, getItemId: () => c.id, isHidden: () => false })),
+          ensureVisible: r => { const i = msgRecsAll().indexOf(r); if (cfg.bufferRows > 0 && (i < bufStart || i >= bufStart + cfg.bufferRows)) { bufStart = Math.max(0, i - 1); renderMessaggi(); } },
+          getView: () => ({ getNode: r => gridEl.querySelector(`[data-recordindex="${msgRecsAll().indexOf(r)}"]`) }) };
+        return [{ isVisible: () => !lista.classList.contains('x-hidden-display'), down: q => q === 'gridpanel' ? grid : null }];
+      }
+      if (sel === 'grigliaallegatiperdownloadview' && views.allegati) {
+        const a = views.allegati;
+        const recs = views.allegatiMsg.file.map(f => rec({ desFile: f }));
+        return [{ isVisible: () => true, el: { dom: a }, down: q => q === 'gridpanel' ? { el: { dom: a.querySelector('.x-grid') },
+            getStore: () => ({ getRange: () => recs, isLoading: () => false }), getColumns: () => [{ dataIndex: 'desFile', getItemId: () => 'gridcolumn-a1' }] } : null,
+          query: q => q === 'button' ? [{ handler: 'pop', text: 'Indietro', el: { dom: a.querySelector('.btn-grey') } }] : [] }];
+      }
       return [];
     } }
   };
@@ -253,6 +386,7 @@
 
   // ---- schermata iniziale ----
   if (cfg.start === 'home') cleanDesktopAndShowHome();
+  else if (cfg.start === 'bacheca') openBacheca();
   else if (cfg.start.startsWith('registro:')) { const [, c, n] = cfg.start.split(':'); cleanDesktopAndShowHome(); setTimeout(() => openRegistro(c, Number(n)), cfg.delay + 50); }
   else if (cfg.start === 'editing') {
     cleanDesktopAndShowHome();

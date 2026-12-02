@@ -156,10 +156,12 @@ function bindScuola() {
 
 // =================== METODO DI ACCESSO ===================
 
+// «Provider SPID» solo con SPID; la casella «Prosegui» della CIE solo con CIE.
 function updateProviderField() {
   const spid = state.loginMethod === 'spid';
   $('spidProvider').disabled = !spid;
-  $('spid-provider-field').style.opacity = spid ? '' : '.5';
+  $('spid-provider-field').hidden = !spid;
+  $('cie-prosegui-field').hidden = spid;
 }
 
 function bindAccesso() {
@@ -186,6 +188,7 @@ function bindAccesso() {
 
   $('autoLogin').addEventListener('change', e => save({ autoLogin: e.target.checked }));
   $('ricordami').addEventListener('change', e => save({ ricordami: e.target.checked }));
+  $('cieProsegui').addEventListener('change', e => save({ cieProsegui: e.target.checked }));
 }
 
 // =================== SESSIONE ===================
@@ -297,8 +300,8 @@ async function loadSessionInfo() {
 
 // =================== FUNZIONI NEL REGISTRO ===================
 
-const FEATURE_KEYS = ['showFirma', 'showAppello', 'showArgomenti'];
-const GUIDE_KEYS = ['guidaPulsanti', 'guidaArgomenti'];
+const FEATURE_KEYS = ['showFirma', 'showAppello', 'showArgomenti', 'showBacheca'];
+const GUIDE_KEYS = ['guidaPulsanti', 'guidaArgomenti', 'guidaBacheca'];
 let featureRoots = [];
 
 // Riga «Firma»: scritte della modalità scelta; senza cognome e nome del
@@ -345,7 +348,8 @@ function bindFunzioni() {
     $(cleanText(state.docenteCognome) ? 'docenteNome' : 'docenteCognome').focus({ preventScroll: true });
   });
   // Icona di ogni funzione: lo stesso pulsante che compare nel registro.
-  const icons = { 'fi-firma': BOOSTER_ICONS.firma, 'fi-appello': BOOSTER_ICONS.appello, 'fi-argomenti': BOOSTER_ICONS.book.replace(/(width|height)="14"/g, '$1="18"') };
+  const icons = { 'fi-firma': BOOSTER_ICONS.firma, 'fi-appello': BOOSTER_ICONS.appello, 'fi-argomenti': BOOSTER_ICONS.book.replace(/(width|height)="14"/g, '$1="18"'),
+    'fi-bacheca': BOOSTER_ICONS.bacheca };
   featureRoots = Object.entries(icons).map(([id, svg]) => {
     const root = $(id).attachShadow({ mode: 'open' });
     root.innerHTML = `<style>:host{all:initial}${boosterButtonsCss()} .b{cursor:default}</style><style class="theme"></style>` +
@@ -1059,6 +1063,7 @@ function fillForm() {
   updateProviderField();
   $('autoLogin').checked = state.autoLogin;
   $('ricordami').checked = state.ricordami;
+  $('cieProsegui').checked = state.cieProsegui;
   $('keepAliveEnabled').checked = state.keepAliveEnabled;
   for (const key of [...FEATURE_KEYS, ...GUIDE_KEYS]) $(key).checked = state[key];
   renderFunzioni();

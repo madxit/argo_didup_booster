@@ -710,6 +710,15 @@ var ArgoAzioni = (() => {
         }
         for (const num of firmate) fatte.push({ classe, numOra: num });
       }
+      // Solo per «Firma ore di oggi» (non per «Firma ora»): finito il giro
+      // delle classi si torna alla Home di DidUP (richiesta dell'utente, 1.4.0).
+      try {
+        step('Tutte le classi controllate: torno alla Home.');
+        await goHome();
+      } catch (err) {
+        if (!(err instanceof AzioneError)) throw err;
+        step(`Non sono riuscito a tornare alla Home: ${err.message}`, 'warn');
+      }
       const fatteTxt = [...new Set(fatte.map(l => l.classe))].map(c => oreDi(c, fatte)).join(' · ');
       if (problemi.length) {
         fail(`Firmat${fatte.length === 1 ? 'a' : 'e'} ${fatte.length} or${fatte.length === 1 ? 'a' : 'e'} su ${n}` + (fatte.length ? ` (${fatteTxt})` : '') +

@@ -15,7 +15,7 @@ const CHROME = CHROME_BIN;
 const PORT = 9341;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const MOCK = fs.readFileSync(path.join(ROOT, 'mock', 'didup-mock.html'), 'utf8');
-const APP_SCRIPTS = ['page-bridge.js', 'mock-chrome.js', 'settings.js', 'content-common.js', 'azioni.js', 'toolbar.js'];
+const APP_SCRIPTS = ['page-bridge.js', 'mock-chrome.js', 'settings.js', 'content-common.js', 'azioni.js', 'toolbar.js', 'bacheca.js'];
 
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, 'http://x');
@@ -86,7 +86,7 @@ try {
   // Impostazioni del finto chrome.storage: il registro finto è servito da questo server.
   // (guide della prima volta spente: hanno un test a parte più sotto)
   const STORE = { schemaVersion: 2, disclaimer: DISCLAIMER_OK, docenteCognome: 'ROSSI', docenteNome: 'MARIO', argoDashboardPattern: `${BASE}/voti/`, argoLoginUrl: `${BASE}/auth/sso/login`, basePortalUrl: `${BASE}/voti/`,
-    guidaPulsanti: false, guidaArgomenti: false };
+    guidaPulsanti: false, guidaArgomenti: false, guidaBacheca: false };
   await navigate(`${BASE}/voti/app?n=0`, 300);
   await evaluate(`localStorage.setItem('__mockStore', ${JSON.stringify(JSON.stringify(STORE))})`);
 
@@ -265,7 +265,9 @@ try {
   check(res.r.ok && res.log.signClicks.join() === '3A#1,3A#2,4B#3,5C#5' && res.asked.length === 1 && /3A 1ª, 2ª · 4B 3ª · 5C 5ª/.test(res.asked[0].q) &&
     res.asked[0].yes === 'Firma 4 ore' && res.log.unsignAttempts === 0 && res.log.otherClicks === 0 && /Firmate le 4 ore di oggi: 3A 1ª, 2ª · 4B 3ª · 5C 5ª/.test(res.r.summary),
     'firma tutte le ore di oggi, una classe alla volta, dopo una sola conferma con l\'elenco', stepsText(res) + ' = ' + (res.r.summary || res.r.error));
-  check(res.log.opened.join() === '3A#1,4B#3,5C#5' && res.log.homeClicks === 3, '…entrando una volta in ogni classe e tornando alla Home tra una classe e l\'altra', JSON.stringify(res.log.opened));
+  check(res.log.opened.join() === '3A#1,4B#3,5C#5' && res.log.homeClicks === 4, '…entrando una volta in ogni classe e tornando alla Home tra una classe e l\'altra', JSON.stringify(res.log));
+  check(/torno alla Home/.test(stepsText(res)) && await evaluate(`return !!document.querySelector('.dashboard-card') && [...document.querySelectorAll('.dashboard-card')].some(c => c.getBoundingClientRect().height > 0)`),
+    '«Firma ore di oggi»: finito, torna alla Home di DidUP (1.4.0)', stepsText(res));
   await shot('22-firma-ore-di-oggi');
   res = await run({ signed: ['3A#1', '4B#3'] }, 'firma-oggi', '10:12');
   check(res.r.ok && res.log.signClicks.join() === '3A#2,5C#5' && res.asked[0].yes === 'Firma 2 ore' && res.log.unsignAttempts === 0, 'salta le ore già firmate (mai un clic su un\'ora firmata)', stepsText(res));
@@ -514,6 +516,82 @@ try {
   await sleep(200);
   check(await evaluate(`return !document.querySelector('[data-argo-assistant="guide"]')`), 'Esc chiude la guida');
   await evaluate(`await chrome.storage.local.set({ showAppello: true });`);
+
+  // ------------------------------------------------------------------
+  console.log('\n[Messaggi Bacheca: apri i file (mai la presa visione)]');
+  const TIP = 'Apri file per messaggi per i quali non è ancora stata fatta la presa visione';
+  const openBacheca = async (cfg = {}) => {
+    await navigate(`${BASE}/voti/app?n=${++navCount}#${encodeURIComponent(JSON.stringify({ start: 'bacheca', delay: 120, ...cfg }))}`, 1500);
+    await evaluate(`window.__sendMessageReply = { ok: true }; window.__calls = [];`);
+  };
+  const bk = expr => evaluate(`const h = document.querySelector('[data-argo-assistant="bacheca"]'); const br = h && h.shadowRoot; ${expr}`);
+  const bkPanel = expr => evaluate(`const pr = document.querySelector('[data-argo-assistant="bacheca-run"]')?.shadowRoot; ${expr}`);
+  // clic vero sul pulsante, poi risposta alla domanda (Apri i file / Annulla) e attesa dell'esito
+  async function runBacheca(answer = true) {
+    const pt = await bk(`const r = br.querySelector('.b').getBoundingClientRect(); return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) };`);
+    await mouseClick(pt.x, pt.y);
+    const asked = await evaluate(`for (let i = 0; i < 60; i++) { const pr = document.querySelector('[data-argo-assistant="bacheca-run"]')?.shadowRoot;
+        const box = pr && pr.querySelector('.askbox'); if (box && !box.hidden) return { q: pr.querySelector('.q').textContent, yes: pr.querySelector('.yes').textContent, no: pr.querySelector('.no').textContent };
+        if (pr && !pr.querySelector('.result').hidden) return null; await new Promise(r => setTimeout(r, 100)); } return null;`);
+    if (asked) await bkPanel(`pr.querySelector(${JSON.stringify(answer ? '.yes' : '.no')}).click();`);
+    const out = await evaluate(`for (let i = 0; i < 300; i++) { const pr = document.querySelector('[data-argo-assistant="bacheca-run"]')?.shadowRoot;
+        if (pr && !pr.querySelector('.result').hidden) return { result: pr.querySelector('.result').textContent, cls: pr.querySelector('.p').className,
+          steps: [...pr.querySelectorAll('li')].map(l => l.textContent) }; await new Promise(r => setTimeout(r, 100)); } return null;`);
+    const log = await evaluate(`return JSON.parse(JSON.stringify(window.__didup))`);
+    const calls = await evaluate(`return window.__calls.filter(c => c[0] === 'sendMessage' && c[1].type === 'open-file-tab').map(c => c[1].url)`);
+    return { asked, out: out || { result: '', steps: [] }, log, opened: calls };
+  }
+
+  await openBacheca();
+  let bp = await evaluate(`const h = document.querySelector('[data-argo-assistant="bacheca"]'); if (!h) return null;
+    const b = h.shadowRoot.querySelector('.b').getBoundingClientRect(); const head = document.getElementById('gridcolumn-2005').getBoundingClientRect();
+    const hit = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
+    return { visible: hit === h && b.width > 0, dx: Math.abs((b.left + b.width / 2) - (head.left + head.width / 2)), gap: head.top - b.bottom,
+      tip: h.shadowRoot.querySelector('.tip').firstChild.textContent, label: h.shadowRoot.querySelector('.b').getAttribute('aria-label') };`);
+  check(bp && bp.visible && bp.dx < 2 && bp.gap >= 0 && bp.gap <= 8, 'Messaggi Bacheca: pulsante visibile, centrato subito sopra l\'intestazione «File»', JSON.stringify(bp));
+  check(bp && bp.tip === TIP, 'scritta al passaggio del mouse: «' + TIP + '»', bp && bp.tip);
+  await shot('40-bacheca-pulsante');
+  let rb = await runBacheca(true);
+  check(rb.asked && /2 messaggi/.test(rb.asked.q) && /Assemblea sindacale/.test(rb.asked.q) && /Uscita didattica/.test(rb.asked.q) && !/collegio/i.test(rb.asked.q) &&
+    /NON la faccio io/.test(rb.asked.q) && rb.asked.yes === 'Apri i file', 'prima chiede conferma con l\'elenco dei soli messaggi con presa visione da fare e file', JSON.stringify(rb.asked));
+  check(rb.log.bachecaFileClicks.join() === 'msg0,msg4' && rb.log.allegatoClicks.join() === 'msg0:circolare_101.pdf,msg4:circolare_99.pdf',
+    'per ogni messaggio con l\'occhio rosso: clic sulla colonna «File» e sul PRIMO file (non su quelli già visti, senza file o senza presa visione)', JSON.stringify(rb.log));
+  check(rb.log.presaVisioneClicks === 0, 'la presa visione NON viene mai cliccata dall\'estensione');
+  check(rb.log.allegatiBack === 2 && rb.log.bachecaBack === 0, '«Indietro» dell\'elenco degli allegati dopo ogni file (mai quello che esce dalla bacheca)', JSON.stringify(rb.log));
+  check(rb.opened.join() === 'https://files.example.test/circolare_101.pdf,https://files.example.test/circolare_99.pdf',
+    'i file si aprono in nuove schede tramite il service worker (window.open di DidUP trattenuto: niente popup bloccati)', JSON.stringify(rb.opened));
+  check(/conferma|presa visione/i.test(rb.out.result) && /non lo fa mai/.test(rb.out.result) && /done/.test(rb.out.cls), 'esito: ricorda che la presa visione la fa l\'utente', rb.out.result);
+  check(await evaluate(`return window.open.toString().includes('[native code]') && !document.documentElement.dataset.argoBoosterBusy && !!document.querySelector('.lista:not(.x-hidden-display)')`),
+    'alla fine: window.open di nuovo quello del browser, nessun lavoro in corso, si è di nuovo nei Messaggi Bacheca');
+  check(rb.out.steps.some(t => /Senza allegati|senza file/i.test(t)), 'il pannello dice dei messaggi senza file (presa visione subito possibile)', rb.out.steps.join(' | '));
+  await shot('41-bacheca-fatto');
+  rb = await runBacheca(true);
+  check(!rb.asked && rb.log.bachecaFileClicks.length === 2 && /Nessun file da aprire/.test(rb.out.result), 'seconda volta: i file sono già stati aperti (DidUP li segna), niente da fare', rb.out.result);
+
+  await openBacheca();
+  rb = await runBacheca(false);
+  check(rb.asked && rb.log.bachecaFileClicks.length === 0 && /Annullato/.test(rb.out.result), '«Annulla»: nessun file aperto', rb.out.result);
+
+  await openBacheca({ bufferRows: 2, openSelf: true });
+  const urlPrima = await evaluate(`return location.href`);
+  rb = await runBacheca(true);
+  check(rb.log.bachecaFileClicks.join() === 'msg0,msg4' && rb.opened.length === 2 && rb.log.presaVisioneClicks === 0 && await evaluate(`return location.href`) === urlPrima,
+    'tabella disegnata a blocchi (righe lontane portate in vista) e DidUP che apre con «_self»: la pagina del registro non viene lasciata', JSON.stringify(rb.log.bachecaFileClicks));
+
+  await navigate(`${BASE}/voti/app?n=${++navCount}`, 1500);
+  check(await evaluate(`const h = document.querySelector('[data-argo-assistant="bacheca"]'); return !h || h.getBoundingClientRect().width === 0 || h.style.display === 'none'`),
+    'nella Home (e nelle altre schermate) il pulsante non c\'è');
+  await openBacheca();
+  await evaluate(`await chrome.storage.local.set({ showBacheca: false }); await new Promise(r => setTimeout(r, 1000));`);
+  check(await bk(`return !h || h.style.display === 'none'`), 'funzione tolta dalle impostazioni: il pulsante sparisce subito');
+  await evaluate(`await chrome.storage.local.set({ showBacheca: true, guidaBacheca: true });`);
+  const gb = await evaluate(`for (let i = 0; i < 60 && !document.querySelector('[data-argo-assistant="guide"]'); i++) await new Promise(r => setTimeout(r, 100));
+    const g = document.querySelector('[data-argo-assistant="guide"]'); if (!g) return null;
+    return { text: g.shadowRoot.querySelector('.text').textContent, stored: (await chrome.storage.local.get('guidaBacheca')).guidaBacheca };`);
+  check(gb && /Argo DidUP Booster/.test(gb.text) && /presa visione NON la fa l'estensione/.test(gb.text) && gb.stored === false,
+    'guida della prima volta sul pulsante della Bacheca (dice che la presa visione resta tua), poi spenta', JSON.stringify(gb));
+  await shot('42-bacheca-guida');
+  await evaluate(`document.querySelector('[data-argo-assistant="guide"]')?.shadowRoot.querySelector('.next').click(); await chrome.storage.local.set({ guidaBacheca: false });`);
 
   console.log('\nErrori JS in console:', consoleErrors.length ? consoleErrors : 'nessuno');
   if (consoleErrors.length) failures++;
