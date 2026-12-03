@@ -96,12 +96,12 @@ Le impostazioni si aprono con un clic sull'icona quando sei già nel registro, o
 <img src="docs/img/impostazioni-accesso.png" alt="Impostazioni: scuola e accesso" width="760">
 
 1. **Codice scuola Argo**: obbligatorio. Finché manca, l'icona mostra un punto esclamativo rosso.
-2. **Entro con**: *SPID* oppure *CIE*. Nel riquadro subito sotto (la freccetta indica il metodo scelto) c'è l'opzione di quel metodo:
-3. con *SPID*, **Provider SPID**: lo stesso che scegli nella pagina del Ministero (Poste ID, Aruba ID, InfoCert ID, …). Con *"Scelgo ogni volta"* l'estensione apre l'elenco dei provider e lascia scegliere a te.
-   Con *CIE*, l'interruttore **Clicca in automatico sul tasto "Prosegui" una volta autenticati con CIE** (acceso in modo predefinito): vedi [Accesso automatico con SPID o CIE](#accesso-automatico-con-spid-o-cie).
+2. **Cognome** e **Nome** del docente (in due campi separati): scrivili come compaiono nella colonna *Docente* del registro (es. `ROSSI MARIO` → cognome `ROSSI`, nome `MARIO`). Maiuscole, accenti e apostrofi non contano. Servono a riconoscere le tue righe: **senza, Firma e Appello restano disattivati** e i loro pulsanti non compaiono nel registro. Se arrivi da una versione precedente, il vecchio campo unico viene diviso da solo: controlla che la divisione sia giusta.
+3. **Entro con**: *SPID* oppure *CIE*. Nel riquadro subito sotto (la freccetta indica il metodo scelto) c'è l'opzione di quel metodo:
+   - con *SPID*, **Provider SPID**: lo stesso che scegli nella pagina del Ministero (Poste ID, Aruba ID, InfoCert ID, …). Con *"Scelgo ogni volta"* l'estensione apre l'elenco dei provider e lascia scegliere a te;
+   - con *CIE*, l'interruttore **Clicca in automatico sul tasto "Prosegui" una volta autenticati con CIE** (acceso in modo predefinito): vedi [Accesso automatico con SPID o CIE](#accesso-automatico-con-spid-o-cie).
 4. **Accesso automatico**: con l'opzione attiva l'accesso parte appena si apre la pagina di accesso di Argo. Con l'opzione spenta parte solo quando premi l'icona.
 5. **Spunta «Ricordami»** (attiva in modo predefinito): spunta la casella *Ricordami* della pagina di accesso di Argo. Senza, dopo circa un'ora Argo chiede di nuovo SPID o CIE; con *Ricordami* rinnova l'accesso da solo. **Spegnila su un computer usato anche da altri**, per esempio il PC dell'aula.
-6. **Cognome** e **Nome** del docente (in due campi separati): scrivili come compaiono nella colonna *Docente* del registro (es. `ROSSI MARIO` → cognome `ROSSI`, nome `MARIO`). Maiuscole, accenti e apostrofi non contano. Servono a riconoscere le tue righe: **senza, Firma e Appello restano disattivati** e i loro pulsanti non compaiono nel registro. Se arrivi da una versione precedente, il vecchio campo unico viene diviso da solo: controlla che la divisione sia giusta.
 
 ## Uso quotidiano
 
