@@ -80,7 +80,7 @@ Puoi rileggerle quando vuoi in *Impostazioni → Avvertenze d'uso → Rileggi le
 
 ### Aggiornare dalla 1.3 alla 1.4: avvertenze da riaccettare
 
-Se avevi già accettato le avvertenze con una versione 1.3, dopo l'aggiornamento alla **1.4** (in pratica alla 1.4.3, la prima pubblicata):
+Se avevi già accettato le avvertenze con una versione 1.3, dopo l'aggiornamento alla **1.4** (in pratica alla 1.4.4, la prima pubblicata):
 
 1. l'estensione **si ferma** finché non accetti il testo nuovo: niente accesso automatico, niente pulsanti nel registro, niente mantenimento della sessione; l'icona mostra il punto esclamativo rosso;
 2. si aprono da sole le **Impostazioni** con le avvertenze aggiornate (se non succede, fai clic sull'icona dell'estensione);
@@ -96,9 +96,9 @@ Le impostazioni si aprono con un clic sull'icona quando sei già nel registro, o
 <img src="docs/img/impostazioni-accesso.png" alt="Impostazioni: scuola e accesso" width="760">
 
 1. **Codice scuola Argo**: obbligatorio. Finché manca, l'icona mostra un punto esclamativo rosso.
-2. **Entro con**: *SPID* oppure *CIE*.
-3. **Provider SPID** (compare solo con *SPID*): lo stesso che scegli nella pagina del Ministero (Poste ID, Aruba ID, InfoCert ID, …). Con *"Scelgo ogni volta"* l'estensione apre l'elenco dei provider e lascia scegliere a te.
-   **Clicca in automatico sul tasto "Prosegui" una volta autenticati con CIE** (compare solo con *CIE*, attiva in modo predefinito): vedi [Accesso automatico con SPID o CIE](#accesso-automatico-con-spid-o-cie).
+2. **Entro con**: *SPID* oppure *CIE*. Nel riquadro subito sotto (la freccetta indica il metodo scelto) c'è l'opzione di quel metodo:
+3. con *SPID*, **Provider SPID**: lo stesso che scegli nella pagina del Ministero (Poste ID, Aruba ID, InfoCert ID, …). Con *"Scelgo ogni volta"* l'estensione apre l'elenco dei provider e lascia scegliere a te.
+   Con *CIE*, l'interruttore **Clicca in automatico sul tasto "Prosegui" una volta autenticati con CIE** (acceso in modo predefinito): vedi [Accesso automatico con SPID o CIE](#accesso-automatico-con-spid-o-cie).
 4. **Accesso automatico**: con l'opzione attiva l'accesso parte appena si apre la pagina di accesso di Argo. Con l'opzione spenta parte solo quando premi l'icona.
 5. **Spunta «Ricordami»** (attiva in modo predefinito): spunta la casella *Ricordami* della pagina di accesso di Argo. Senza, dopo circa un'ora Argo chiede di nuovo SPID o CIE; con *Ricordami* rinnova l'accesso da solo. **Spegnila su un computer usato anche da altri**, per esempio il PC dell'aula.
 6. **Cognome** e **Nome** del docente (in due campi separati): scrivili come compaiono nella colonna *Docente* del registro (es. `ROSSI MARIO` → cognome `ROSSI`, nome `MARIO`). Maiuscole, accenti e apostrofi non contano. Servono a riconoscere le tue righe: **senza, Firma e Appello restano disattivati** e i loro pulsanti non compaiono nel registro. Se arrivi da una versione precedente, il vecchio campo unico viene diviso da solo: controlla che la divisione sia giusta.
@@ -126,7 +126,7 @@ Quando premi l'icona fuori dal registro, l'estensione:
 1. apre `https://www.portaleargo.it/voti/`;
 2. nella pagina di Argo inserisce il **codice scuola**, spunta **Ricordami** (se l'opzione è attiva) e preme **SPID - CIE - EIDAS**;
 3. nella pagina del Ministero (`eid.istruzione.it`) sceglie il **tuo provider SPID** oppure **Entra con CIE**;
-4. con la **CIE**, dopo che hai inquadrato il QR code con l'app CieID, nella pagina del Ministero dell'Interno (`idserver.servizicie.interno.gov.it/idp/profile/SAML2/POST/SSO?execution=…`) preme **Prosegui**. Lo fa solo se in *Impostazioni → Scuola e accesso* c'è *Entro con CIE* con la casella **Clicca in automatico sul tasto "Prosegui"…** spuntata, se l'accesso è partito da Argo da meno di 10 minuti e se la richiesta è per il Ministero dell'Istruzione; una volta sola per pagina, e mai su *Annulla*;
+4. con la **CIE**, dopo che hai inquadrato il QR code con l'app CieID, nella pagina del Ministero dell'Interno (`idserver.servizicie.interno.gov.it/idp/profile/SAML2/POST/SSO?execution=…`) preme **Prosegui**. Lo fa solo se in *Impostazioni → Scuola e accesso* c'è *Entro con CIE* con l'interruttore **Clicca in automatico sul tasto "Prosegui"…** acceso, se l'accesso è partito da Argo da meno di 10 minuti e se la richiesta è per il Ministero dell'Istruzione; una volta sola per pagina, e mai su *Annulla*;
 5. se dopo SPID hai **più profili Argo**, sceglie quello del tuo codice scuola.
 
 A te resta l'autenticazione sull'app del provider o con la CIE. *Ricordami* viene spuntato anche quando premi tu **SPID - CIE - EIDAS**.
@@ -291,7 +291,7 @@ La riga di stato sotto l'interruttore indica l'ultimo controllo, quando ci sarà
 
 ## Versione e informazioni
 
-In cima alle **Impostazioni**, accanto al nome, c'è la **versione** installata (es. `v1.4.3`). Ti serve quando chiedi aiuto o devi controllare di avere l'ultima versione: confrontala con quella dell'[ultima release](https://github.com/madxit/argo_didup_booster/releases/latest). Il pulsante **GitHub** in alto a destra (e il link in fondo alla pagina) apre il progetto, dove trovi gli aggiornamenti e puoi segnalare un problema.
+In cima alle **Impostazioni**, accanto al nome, c'è la **versione** installata (es. `v1.4.4`). Ti serve quando chiedi aiuto o devi controllare di avere l'ultima versione: confrontala con quella dell'[ultima release](https://github.com/madxit/argo_didup_booster/releases/latest). Il pulsante **GitHub** in alto a destra (e il link in fondo alla pagina) apre il progetto, dove trovi gli aggiornamenti e puoi segnalare un problema.
 
 ## Aggiornare l'estensione
 
@@ -329,7 +329,7 @@ Con la disinstallazione Chrome cancella le impostazioni dell'estensione: se vuoi
 | Il pulsante *Apri file* non compare | Controlla che *Apri file dei messaggi (Bacheca)* sia attivo in *Impostazioni → Funzioni nel registro*. Sta nella **barra in alto**, a destra di *Appello*, in tutte le schermate del registro (anche senza cognome e nome del docente). Nelle schermate senza la barra (per esempio a tutto schermo) i pulsanti stanno in basso a destra. |
 | *Apri file* dice che non trova «Messaggi da leggere» o la tabella | Apri tu i Messaggi Bacheca dal menu a sinistra (*Bacheca → Messaggi da leggere*) e premi di nuovo il pulsante: se sei già in quella schermata, l'estensione non usa il menu. Se succede sempre, [segnalalo](https://github.com/madxit/argo_didup_booster/issues) copiando il passo in rosso. |
 | La presa visione non viene accettata dopo aver aperto i file | Se nel frattempo la pagina del registro si è ricaricata, DidUP non ricorda più i file aperti: premi di nuovo *Apri file*, poi fai la presa visione. |
-| Con la CIE l'estensione non preme «Prosegui» | Controlla in *Impostazioni → Scuola e accesso* di avere *Entro con CIE* e la casella *Clicca in automatico sul tasto "Prosegui"…* spuntata. L'estensione lo preme solo se l'accesso è partito da Argo da meno di 10 minuti. |
+| Con la CIE l'estensione non preme «Prosegui» | Controlla in *Impostazioni → Scuola e accesso* di avere *Entro con CIE* e l'interruttore *Clicca in automatico sul tasto "Prosegui"…* acceso. L'estensione lo preme solo se l'accesso è partito da Argo da meno di 10 minuti. |
 | Il pulsante «Argomenti e compiti» non compare | Controlla che sia attivo in *Impostazioni → Funzioni nel registro*. Compare solo nella schermata di **modifica** di una lezione, a destra sulla riga di *Registro di classe · Docenti ed alunni*. |
 | Voglio rivedere la guida | Spunta la casella della guida in *Impostazioni → Funzioni nel registro*. |
 | Un passo in rosso nel pannello | Leggi cosa non è stato trovato e controlla di essere nel registro DidUP. Se DidUP è cambiato, segnala il messaggio su [GitHub](https://github.com/madxit/argo_didup_booster/issues). |

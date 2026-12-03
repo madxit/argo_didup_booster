@@ -156,12 +156,17 @@ function bindScuola() {
 
 // =================== METODO DI ACCESSO ===================
 
-// «Provider SPID» solo con SPID; la casella «Prosegui» della CIE solo con CIE.
+// «Provider SPID» solo con SPID; l'interruttore «Prosegui» della CIE solo con CIE.
+// Le due opzioni stanno nello stesso riquadro, una sopra l'altra: quella del metodo
+// non scelto resta al suo posto ma invisibile (classe «off») e inerte, così il
+// riquadro ha sempre la stessa altezza.
 function updateProviderField() {
   const spid = state.loginMethod === 'spid';
   $('spidProvider').disabled = !spid;
-  $('spid-provider-field').hidden = !spid;
-  $('cie-prosegui-field').hidden = spid;
+  for (const [id, on] of [['spid-provider-field', spid], ['cie-prosegui-field', !spid]]) {
+    $(id).classList.toggle('off', !on);
+    $(id).inert = !on;
+  }
 }
 
 function bindAccesso() {

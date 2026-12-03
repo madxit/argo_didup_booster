@@ -262,9 +262,57 @@ ul.hint.list li { margin: 3px 0; }
 .segmented:has(input:disabled) label { cursor: default; }
 .banner-warn { background: #fffbeb; border-color: #fcd34d; color: #78350f; margin: 12px 0 0; }
 .banner-info { background: #eff6ff; border-color: #bfdbfe; color: #1e3a8a; margin: 10px 0 0; font-size: 13px; line-height: 1.5; }
-/* campi mostrati solo con SPID o solo con CIE (Scuola e accesso) */
 .field[hidden] { display: none !important; }
-#cie-prosegui-field .check-row { margin-top: 30px; font-weight: 600; }
+
+/* ---------- Metodo di accesso (Scuola e accesso) ----------
+   Selettore SPID/CIE e, sotto, un riquadro con l'opzione del metodo scelto.
+   La freccetta del riquadro sta sotto il metodo scelto: i due segmenti sono larghi
+   84 px (fissati qui sotto), con 3 px di bordo e di spazio tra loro,
+   quindi i centri sono a 45 px (SPID) e 132 px (CIE). Le due opzioni stanno nella
+   stessa cella della griglia: l'altezza è quella della più alta e non cambia. */
+.login-method { margin-bottom: 18px; }
+.login-method legend { padding: 0; }
+.login-method .segmented span { width: 84px; padding-left: 0; padding-right: 0; }
+.method-panel {
+  --caret-x: 45px;
+  position: relative;
+  display: grid;
+  margin-top: 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #f8fafc;
+}
+.login-method:has(input[value="cie"]:checked) .method-panel { --caret-x: 132px; }
+.method-panel::before {
+  content: '';
+  position: absolute;
+  top: -6px;
+  left: calc(var(--caret-x) - 5px);
+  width: 10px;
+  height: 10px;
+  background: #f8fafc;
+  border-left: 1px solid var(--border);
+  border-top: 1px solid var(--border);
+  transform: rotate(45deg);
+  transition: left .2s ease;
+}
+.method-option { grid-area: 1 / 1; min-width: 0; transition: opacity .18s ease; }
+.method-option.off { visibility: hidden; opacity: 0; transition: none; }
+.method-panel .method-option-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+  min-height: 36px;
+  margin: 0;
+  font-weight: 600;
+}
+.method-panel .method-option-head label { display: inline; margin: 0; }
+.method-panel label.method-option-head { flex-wrap: nowrap; cursor: pointer; }   /* interruttore: la scritta va a capo accanto, non sotto */
+.method-panel label.method-option-head > span { flex: 1 1 auto; min-width: 0; }
+.method-panel select { width: 300px; max-width: 100%; }
+.method-option .hint { margin-top: 8px; }
 .banner-warn a { color: inherit; font-weight: 600; }
 #sec-backup .btn-row { margin-top: 14px; }
 #sec-pulsanti > .hint { margin-bottom: 14px; }
