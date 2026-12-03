@@ -264,13 +264,28 @@ ul.hint.list li { margin: 3px 0; }
 .banner-info { background: #eff6ff; border-color: #bfdbfe; color: #1e3a8a; margin: 10px 0 0; font-size: 13px; line-height: 1.5; }
 .field[hidden] { display: none !important; }
 
-/* ---------- Metodo di accesso (Scuola e accesso) ----------
-   Selettore SPID/CIE e, sotto, un riquadro con l'opzione del metodo scelto.
-   La freccetta del riquadro sta sotto il metodo scelto: i due segmenti sono larghi
-   84 px (fissati qui sotto), con 3 px di bordo e di spazio tra loro,
-   quindi i centri sono a 45 px (SPID) e 132 px (CIE). Le due opzioni stanno nella
-   stessa cella della griglia: l'altezza è quella della più alta e non cambia. */
-.login-method { margin-bottom: 18px; }
+/* ---------- Scuola e accesso ----------
+   In alto codice scuola, cognome e nome: tre colonne uguali con spazi uguali (cognome e
+   nome stanno in una sottogriglia che riusa le colonne 2 e 3; la loro spiegazione le
+   occupa entrambe). Poi una linea sottile e l'accesso: il selettore SPID/CIE con sotto il
+   riquadro dell'opzione del metodo, gli interruttori (titolo breve e spiegazione sotto) e
+   in fondo una nota. Un solo bordo sinistro per tutto. */
+.identity { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+.identity .field { margin: 0; }
+.identity .names { grid-column: span 2; display: grid; grid-template-columns: subgrid; }
+.identity .names .name-pair { display: contents; }
+.identity .names .hint { grid-column: 1 / -1; }
+@media (max-width: 720px) {
+  .identity { grid-template-columns: minmax(0, 1fr); }
+  .identity .names { grid-column: auto; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 12px; }
+}
+hr.sep { border: 0; border-top: 1px solid var(--border); margin: 22px 0 20px; }
+
+/* Selettore SPID/CIE e riquadro dell'opzione del metodo scelto. La freccetta sta sotto
+   il metodo scelto: i due segmenti sono larghi 84 px (fissati qui sotto), con 3 px di
+   bordo e di spazio tra loro, quindi i centri sono a 45 px (SPID) e 132 px (CIE). Le due
+   opzioni stanno nella stessa cella della griglia: l'altezza è quella della più alta. */
+.login-method { margin: 0 0 22px; }
 .login-method legend { padding: 0; }
 .login-method .segmented span { width: 84px; padding-left: 0; padding-right: 0; }
 .method-panel {
@@ -279,40 +294,49 @@ ul.hint.list li { margin: 3px 0; }
   display: grid;
   margin-top: 12px;
   padding: 14px 16px;
-  border: 1px solid var(--border);
   border-radius: 10px;
-  background: #f8fafc;
+  background: #f5f7fa;
 }
 .login-method:has(input[value="cie"]:checked) .method-panel { --caret-x: 132px; }
 .method-panel::before {
   content: '';
   position: absolute;
-  top: -6px;
+  top: -5px;
   left: calc(var(--caret-x) - 5px);
   width: 10px;
   height: 10px;
-  background: #f8fafc;
-  border-left: 1px solid var(--border);
-  border-top: 1px solid var(--border);
+  background: #f5f7fa;
   transform: rotate(45deg);
   transition: left .2s ease;
 }
 .method-option { grid-area: 1 / 1; min-width: 0; transition: opacity .18s ease; }
 .method-option.off { visibility: hidden; opacity: 0; transition: none; }
-.method-panel .method-option-head {
+.method-option-head { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
+.method-panel .method-option-head label { display: inline; margin: 0; font-weight: 600; }
+.method-panel select { width: 280px; max-width: 100%; }
+.method-option .hint { margin-top: 6px; }
+
+/* Interruttori con titolo e spiegazione (anche quello della CIE nel riquadro). */
+.settings-list { display: flex; flex-direction: column; gap: 16px; }
+label.setting { display: flex; align-items: flex-start; gap: 12px; margin: 0; font-weight: 400; cursor: pointer; }
+label.setting input.switch { margin-top: 0; }
+.setting-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; line-height: 1.4; padding-top: 1px; }
+.setting-text strong { font-weight: 600; }
+.setting-text small { color: var(--muted); font-size: 12.5px; line-height: 1.45; }
+.setting-text small b { font-weight: 600; }
+
+/* Nota in fondo alla sezione. */
+.section-note {
   display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px 10px;
-  min-height: 36px;
-  margin: 0;
-  font-weight: 600;
+  gap: 8px;
+  margin: 22px 0 0;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.5;
 }
-.method-panel .method-option-head label { display: inline; margin: 0; }
-.method-panel label.method-option-head { flex-wrap: nowrap; cursor: pointer; }   /* interruttore: la scritta va a capo accanto, non sotto */
-.method-panel label.method-option-head > span { flex: 1 1 auto; min-width: 0; }
-.method-panel select { width: 300px; max-width: 100%; }
-.method-option .hint { margin-top: 8px; }
+.section-note svg { flex: none; width: 16px; height: 16px; margin-top: 1px; color: #9ca3af; }
 .banner-warn a { color: inherit; font-weight: 600; }
 #sec-backup .btn-row { margin-top: 14px; }
 #sec-pulsanti > .hint { margin-bottom: 14px; }
