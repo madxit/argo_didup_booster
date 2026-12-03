@@ -218,27 +218,29 @@ await tb(`root.querySelector('[data-action="appello"]').click()`);
 await waitResult();
 await shotPanel('pannello-errore.png');
 
-// Messaggi Bacheca: pulsante sopra la colonna «File» (con la scritta) e passi dell'apertura dei file
-await didup({ start: 'bacheca', delay: 150 }, {}, 1500);
-const bb = await evaluate(`const r = document.querySelector('[data-argo-assistant="bacheca"]').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 };`);
+// Messaggi Bacheca: pulsante «Apri file» nella barra, a destra di Appello (con la scritta), e passi
+// dalla Home: menu «Bacheca → Messaggi da leggere», poi il primo file dei messaggi con la presa visione da fare
+await didup({ delay: 150 }, {}, 1500);
+const bb = await tb(`const r = root.querySelector('[data-action="bacheca"]').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 };`);
 await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: Math.round(bb.x), y: Math.round(bb.y) });
 await sleep(300);
 {
-  const { data } = await send('Page.captureScreenshot', { format: 'png', clip: { x: 200, y: 58, width: 900, height: 330, scale: 1 } });
+  const { data } = await send('Page.captureScreenshot', { format: 'png', clip: { x: 520, y: 0, width: 580, height: 140, scale: 1 } });
   fs.writeFileSync(path.join(OUT, 'bacheca-pulsante.png'), Buffer.from(data, 'base64'));
   console.log('  ✔', path.join('docs', 'img', 'bacheca-pulsante.png'));
 }
 await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 5, y: 600 });
-await evaluate(`window.__sendMessageReply = { ok: true }; document.querySelector('[data-argo-assistant="bacheca"]').shadowRoot.querySelector('.b').click();
-  for (let i = 0; i < 150; i++) {
+await evaluate(`window.__sendMessageReply = { ok: true };
+  document.querySelector('[data-argo-assistant="toolbar"]').shadowRoot.querySelector('[data-action="bacheca"]').click();
+  for (let i = 0; i < 250; i++) {
     await new Promise(r => setTimeout(r, 100));
-    const run = document.querySelector('[data-argo-assistant="bacheca-run"]'); if (!run) continue;
+    const run = document.querySelector('[data-argo-assistant="run"]'); if (!run) continue;
     const ask = run.shadowRoot.querySelector('.askbox'); if (ask && !ask.hidden) run.shadowRoot.querySelector('.yes').click();
     const res = run.shadowRoot.querySelector('.result'); if (res && !res.hidden) return;
   }`);
 await sleep(300);
 {
-  const { data } = await send('Page.captureScreenshot', { format: 'png', clip: { x: 200, y: 58, width: 900, height: 582, scale: 1 } });
+  const { data } = await send('Page.captureScreenshot', { format: 'png', clip: { x: 0, y: 0, width: 1100, height: 640, scale: 1 } });
   fs.writeFileSync(path.join(OUT, 'bacheca-pannello.png'), Buffer.from(data, 'base64'));
   console.log('  ✔', path.join('docs', 'img', 'bacheca-pannello.png'));
 }

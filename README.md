@@ -8,7 +8,7 @@ Estensione per **Google Chrome** pensata per i docenti che usano il registro ele
 - **Firma ora** oppure **Firma ore di oggi.** Un pulsante nella barra del registro trova la tua lezione leggendo gli orari dalla pagina e la firma; se preferisci, firma in una volta tutte le tue ore della giornata. Nelle classi articolate e in compresenza firma la **tua** riga, non quella del collega. Se l'ora non è in corso, prima ti chiede il permesso.
 - **Appello.** Un pulsante nella barra del registro apre l'appello della lezione più vicina all'ora attuale, da qualsiasi schermata.
 - **Argomenti e compiti.** Mentre modifichi una lezione, inserisci con un clic gli argomenti (in *Attività svolta*) e i compiti (in *Compiti*) che hai preparato per ogni disciplina.
-- **File dei Messaggi Bacheca.** Un pulsante sopra la colonna *File* apre il primo file di ogni messaggio con la presa visione ancora da fare, così ti resta solo da cliccare l'occhio rosso. **La presa visione la fai sempre tu**: l'estensione non la clicca mai.
+- **File dei Messaggi Bacheca.** Il pulsante **Apri file** nella barra in alto, a destra di *Appello*, apre i Messaggi Bacheca dal menu e poi il primo file di ogni messaggio con la presa visione ancora da fare, così ti resta solo da cliccare l'occhio rosso. **La presa visione la fai sempre tu**: l'estensione non la clicca mai.
 - **Sessione sempre attiva.** Quando non usi il registro da qualche minuto, l'estensione ricarica la pagina e la sessione riparte, anche con la scheda in secondo piano. Mentre lavori non succede mai.
 
 Ogni funzione si può togliere dalle impostazioni. La prima volta che le incontri nel registro, una breve guida spiega cosa fanno.
@@ -59,7 +59,7 @@ L'estensione non è sul Chrome Web Store: si installa da una cartella, come "est
 
 ## Avvertenze d'uso
 
-Al primo avvio la pagina delle Impostazioni mostra le **avvertenze e condizioni d'uso**. Le mostra di nuovo quando il loro testo cambia: è successo con la 1.3.0 (prima versione) e con la **1.4.1**, che aggiunge le parti sulla **presa visione dei messaggi della Bacheca** e sul tasto **Prosegui** della CIE (vedi [Aggiornare alla 1.4.1](#aggiornare-alla-141-avvertenze-da-riaccettare)). Finché non le accetti **l'estensione non fa nulla**: nessun accesso automatico, nessun pulsante nel registro, nessun mantenimento della sessione; l'icona mostra un punto esclamativo rosso e un clic riapre le avvertenze.
+Al primo avvio la pagina delle Impostazioni mostra le **avvertenze e condizioni d'uso**. Le mostra di nuovo quando il loro testo cambia: è successo con la 1.3 (prima versione) e con la **1.4**, che aggiunge le parti sulla **presa visione dei messaggi della Bacheca** e sul tasto **Prosegui** della CIE (vedi [Aggiornare dalla 1.3 alla 1.4](#aggiornare-dalla-13-alla-14-avvertenze-da-riaccettare)). Finché non le accetti **l'estensione non fa nulla**: nessun accesso automatico, nessun pulsante nel registro, nessun mantenimento della sessione; l'icona mostra un punto esclamativo rosso e un clic riapre le avvertenze.
 
 <img src="docs/img/avvertenze.png" alt="Avvertenze e condizioni d'uso al primo avvio" width="640">
 
@@ -69,8 +69,8 @@ In breve, dicono che:
 - funziona «così com'è», **senza alcuna garanzia**: se Argo cambia le sue pagine può smettere di funzionare o sbagliare;
 - lo sviluppatore **non risponde** di errori, malfunzionamenti o danni derivanti dall'uso (o dal mancato funzionamento) dell'estensione;
 - funziona sulle pagine del registro e su quelle di accesso (Argo, Ministero dell'Istruzione e, con la CIE, Ministero dell'Interno), che possono cambiare senza preavviso;
-- la responsabilità del registro resta tua: **dopo ogni azione controlla il risultato**, aiutandoti con l'elenco dei passi che si apre sotto i pulsanti (*Firma ora*, *Firma ore di oggi*, *Appello* e il pulsante della Bacheca);
-- **la presa visione dei messaggi della Bacheca la fai sempre e solo tu**: il pulsante sopra la colonna *File* apre soltanto i file, non clicca mai la colonna *PRESA VISIONE* e non conferma nulla al posto tuo. Confermare la presa visione vuol dire dichiarare di aver preso conoscenza del messaggio: prima leggi i messaggi e i file che ti riguardano. Lo sviluppatore non risponde di file aperti o non aperti, né di una presa visione che DidUP non accetta;
+- la responsabilità del registro resta tua: **dopo ogni azione controlla il risultato**, aiutandoti con l'elenco dei passi che si apre sotto i pulsanti (*Firma ora*, *Firma ore di oggi*, *Appello* e *Apri file* della Bacheca);
+- **la presa visione dei messaggi della Bacheca la fai sempre e solo tu**: il pulsante *Apri file* apre soltanto i file, non clicca mai la colonna *PRESA VISIONE* e non conferma nulla al posto tuo. Confermare la presa visione vuol dire dichiarare di aver preso conoscenza del messaggio: prima leggi i messaggi e i file che ti riguardano. Lo sviluppatore non risponde di file aperti o non aperti, né di una presa visione che DidUP non accetta;
 - l'estensione non conosce le tue credenziali SPID o CIE; con la CIE preme soltanto **Prosegui** dopo che ti sei autenticato tu con il QR code (se l'opzione è attiva); i file della Bacheca si aprono in nuove schede, da chiudere se il computer è condiviso;
 - i problemi vanno segnalati nella sezione [**Issues**](https://github.com/madxit/argo_didup_booster/issues) del progetto su GitHub.
 
@@ -78,9 +78,9 @@ Per accettare spunta la casella *Ho letto e compreso le avvertenze: so che è un
 
 Puoi rileggerle quando vuoi in *Impostazioni → Avvertenze d'uso → Rileggi le avvertenze*. Da lì, se non le condividi più, **Non le accetto più** ritira l'accettazione: l'estensione si disattiva subito (le impostazioni non vengono cancellate) e ti viene proposto di disinstallarla. L'accettazione vale per il computer su cui la dai: non fa parte del file di esportazione delle impostazioni.
 
-### Aggiornare alla 1.4.1: avvertenze da riaccettare
+### Aggiornare dalla 1.3 alla 1.4: avvertenze da riaccettare
 
-Se avevi già accettato le avvertenze in una versione precedente (1.3.x o 1.4.0), dopo l'aggiornamento alla **1.4.1**:
+Se avevi già accettato le avvertenze con una versione 1.3, dopo l'aggiornamento alla **1.4** (in pratica alla 1.4.3, la prima pubblicata):
 
 1. l'estensione **si ferma** finché non accetti il testo nuovo: niente accesso automatico, niente pulsanti nel registro, niente mantenimento della sessione; l'icona mostra il punto esclamativo rosso;
 2. si aprono da sole le **Impostazioni** con le avvertenze aggiornate (se non succede, fai clic sull'icona dell'estensione);
@@ -106,9 +106,9 @@ Le impostazioni si aprono con un clic sull'icona quando sei già nel registro, o
 ## Uso quotidiano
 
 - **Per entrare nel registro**, premi l'icona dell'estensione da qualsiasi scheda. Si apre Argo, l'estensione fa tutti i passaggi e tu confermi l'accesso sull'app del provider (o con la CIE). Se il registro è già aperto, l'estensione ti porta a quella scheda; se la sessione è scaduta, rifà l'accesso.
-- **Dentro il registro**, nella barra in alto accanto al pulsante di aiuto trovi due pulsanti rotondi: **Firma ora** (matita) e **Appello** (casella con la spunta). Passando sopra con il mouse compare la scritta di cosa fanno:
+- **Dentro il registro**, nella barra in alto accanto al pulsante di aiuto trovi tre pulsanti rotondi: **Firma ora** (matita), **Appello** (casella con la spunta) e **Apri file** dei [Messaggi Bacheca](#file-dei-messaggi-bacheca) (foglio con una freccia). Passando sopra con il mouse compare la scritta di cosa fanno:
 
-<img src="docs/img/pulsanti-barra.png" alt="I pulsanti Firma ora e Appello nella barra di DidUP, accanto al pulsante di aiuto" width="580">
+<img src="docs/img/pulsanti-barra.png" alt="I pulsanti Firma ora, Appello e Apri file nella barra di DidUP, accanto al pulsante di aiuto" width="580">
 
 - **La prima volta** che apri il registro, una guida con lo sfondo scuro ti mostra i pulsanti e spiega cosa fanno. Poi non ricompare, a meno che tu non la riattivi dalle impostazioni:
 
@@ -194,31 +194,32 @@ Quando qualcosa non va, il passo in **rosso** dice esattamente cosa è stato cli
 
 ### File dei Messaggi Bacheca
 
-In DidUP, per confermare la **presa visione** di un messaggio con allegati bisogna prima aprire almeno un suo file. Quando i messaggi sono tanti e molti non ti riguardano direttamente, aprirli uno per uno richiede tempo. Nella schermata **Messaggi Bacheca**, sopra l'intestazione **File** della tabella, l'estensione aggiunge un piccolo pulsante rotondo (un foglio con una freccia). Passando sopra con il mouse compare la scritta *«Apri file per messaggi per i quali non è ancora stata fatta la presa visione»*.
+In DidUP, per confermare la **presa visione** di un messaggio con allegati bisogna prima aprire almeno un suo file. Quando i messaggi sono tanti e molti non ti riguardano direttamente, aprirli uno per uno richiede tempo. Per questo, nella barra in alto del registro, **a destra di *Appello***, l'estensione aggiunge il pulsante rotondo **Apri file** (un foglio con una freccia). Funziona da qualsiasi schermata del registro. Passando sopra con il mouse compare la scritta *«Apri file per messaggi per i quali non è ancora stata fatta la presa visione»*.
 
-<img src="docs/img/bacheca-pulsante.png" alt="Il pulsante sopra la colonna File dei Messaggi Bacheca" width="760">
+<img src="docs/img/bacheca-pulsante.png" alt="Il pulsante Apri file nella barra di DidUP, a destra di Appello" width="580">
 
 Quando lo premi, l'estensione:
 
-1. cerca i messaggi con la presa visione **ancora da fare**, cioè con l'occhio **rosso** nella colonna *PRESA VISIONE* (non quelli con l'occhio verde, già confermati, né quelli senza presa visione);
-2. ti mostra l'elenco e chiede conferma (**Apri i file** / **Annulla**);
-3. per ogni messaggio clicca l'icona della colonna **File**, nell'elenco degli allegati clicca il **primo file** e torna ai Messaggi Bacheca con **Indietro**. Il file si apre in una **nuova scheda in secondo piano**, così resti sul registro;
-4. salta i messaggi senza file (la presa visione si può fare subito) e quelli di cui hai già aperto un file;
-5. alla fine ti ricorda di fare la presa visione.
+1. va nei **Messaggi Bacheca** cliccando nel menu a sinistra **Bacheca → Messaggi da leggere** (se il gruppo *Bacheca* è chiuso, prima lo apre; se sei già in quella schermata, ci resta). Non lo fa se stai modificando una lezione, per non farti perdere il testo;
+2. aspetta che DidUP carichi l'elenco e cerca i messaggi con la presa visione **ancora da fare**, cioè con l'occhio **rosso** nella colonna *PRESA VISIONE* (non quelli con l'occhio verde, già confermati, né quelli senza presa visione);
+3. ti mostra l'elenco e chiede conferma (**Apri i file** / **Annulla**);
+4. per ogni messaggio clicca l'icona della colonna **File**, nell'elenco degli allegati clicca il **primo file** e torna ai Messaggi Bacheca con **Indietro**. Il file si apre in una **nuova scheda in secondo piano**, così resti sul registro;
+5. salta i messaggi senza file (la presa visione si può fare subito) e quelli di cui hai già aperto un file; se non c'è niente da aprire te lo dice;
+6. alla fine resta nei Messaggi Bacheca e ti ricorda di fare la presa visione.
 
-<img src="docs/img/bacheca-pannello.png" alt="I passi dell'apertura dei file nella Bacheca" width="760">
+<img src="docs/img/bacheca-pannello.png" alt="I passi di Apri file: menu Bacheca, Messaggi da leggere, primo file di ogni messaggio" width="760">
 
 > **La presa visione la fai sempre tu.** L'estensione non clicca mai l'occhio della colonna *PRESA VISIONE* e non conferma niente al posto tuo: apre soltanto i file, così per ogni messaggio ti resta un clic sull'occhio rosso. Confermare la presa visione vuol dire dichiarare di aver preso conoscenza del messaggio: prima leggi i messaggi e i file che ti riguardano. È scritto anche nelle [avvertenze d'uso](#avvertenze-duso) (punto 4), che accetti per usare l'estensione.
 
-DidUP ricorda che hai aperto il file solo finché non ricarichi la pagina: se nel frattempo il registro si ricarica (per esempio per il [mantenimento della sessione](#mantenimento-della-sessione), dopo 10 minuti senza usarlo), premi di nuovo il pulsante prima di fare la presa visione. Se i file sono documenti da scaricare (non PDF), Chrome li scarica invece di aprirli.
+DidUP ricorda che hai aperto il file solo finché non ricarichi la pagina: se nel frattempo il registro si ricarica (per esempio per il [mantenimento della sessione](#mantenimento-della-sessione), dopo 10 minuti senza usarlo), premi di nuovo **Apri file** prima di fare la presa visione. Se i file sono documenti da scaricare (non PDF), Chrome li scarica invece di aprirli.
 
 ### Scegliere le funzioni e rivedere la guida
 
-Nelle **Impostazioni → Funzioni nel registro** scegli quali funzioni l'estensione aggiunge al registro: la **firma**, l'**Appello**, **Argomenti e compiti** e **Apri file nei Messaggi Bacheca**. Quelle spente spariscono subito, anche dal registro già aperto; se spegni firma e Appello, nella barra di DidUP non resta nessun pulsante. Nella riga della firma scegli anche la modalità: **Firma ora** oppure [**Firma ore di oggi**](#firma-ore-di-oggi).
+Nelle **Impostazioni → Funzioni nel registro** scegli quali funzioni l'estensione aggiunge al registro: la **firma**, l'**Appello**, **Argomenti e compiti** e **Apri file dei messaggi (Bacheca)**. Quelle spente spariscono subito, anche dal registro già aperto; se spegni firma, Appello e Apri file, nella barra di DidUP non resta nessun pulsante. Nella riga della firma scegli anche la modalità: **Firma ora** oppure [**Firma ore di oggi**](#firma-ore-di-oggi).
 
-Firma e Appello richiedono **cognome e nome del docente** (*Scuola e accesso*): finché mancano, i due interruttori sono bloccati e un avviso lo ricorda.
+Firma e Appello richiedono **cognome e nome del docente** (*Scuola e accesso*): finché mancano, i due interruttori sono bloccati e un avviso lo ricorda. *Apri file* non ne ha bisogno.
 
-Nella stessa sezione ci sono le caselle della **guida**: una per i pulsanti della barra, una per *Argomenti e compiti*, una per il pulsante della *Bacheca*. Dopo che la guida è stata mostrata la casella si spegne da sola; spuntala per rivederla la prossima volta.
+Nella stessa sezione ci sono le caselle della **guida**: una per tutti i pulsanti della barra, una per *Argomenti e compiti*, una per il solo pulsante *Apri file* (chi aveva già visto la guida dei pulsanti la vede una volta dopo l'aggiornamento). Dopo che la guida è stata mostrata la casella si spegne da sola; spuntala per rivederla la prossima volta.
 
 <img src="docs/img/impostazioni-funzioni.png" alt="Impostazioni: funzioni nel registro e guida" width="760">
 
@@ -290,14 +291,14 @@ La riga di stato sotto l'interruttore indica l'ultimo controllo, quando ci sarà
 
 ## Versione e informazioni
 
-In cima alle **Impostazioni**, accanto al nome, c'è la **versione** installata (es. `v1.4.1`). Ti serve quando chiedi aiuto o devi controllare di avere l'ultima versione: confrontala con quella dell'[ultima release](https://github.com/madxit/argo_didup_booster/releases/latest). Il pulsante **GitHub** in alto a destra (e il link in fondo alla pagina) apre il progetto, dove trovi gli aggiornamenti e puoi segnalare un problema.
+In cima alle **Impostazioni**, accanto al nome, c'è la **versione** installata (es. `v1.4.3`). Ti serve quando chiedi aiuto o devi controllare di avere l'ultima versione: confrontala con quella dell'[ultima release](https://github.com/madxit/argo_didup_booster/releases/latest). Il pulsante **GitHub** in alto a destra (e il link in fondo alla pagina) apre il progetto, dove trovi gli aggiornamenti e puoi segnalare un problema.
 
 ## Aggiornare l'estensione
 
 1. Scarica ed estrai **`argo_didup_booster-X.Y.Z.zip`** dall'[ultima release](https://github.com/madxit/argo_didup_booster/releases/latest), come al momento dell'installazione. Poi copia **il contenuto** della cartella estratta nella **stessa cartella** usata per l'installazione (`argo_didup_booster`), sostituendo i file. Non caricare la nuova cartella come seconda estensione: le impostazioni non la seguirebbero.
 2. Premi l'icona dell'estensione oppure apri le Impostazioni. L'estensione si accorge che i file sono cambiati e **si ricarica da sola**, poi prosegue con quello che stavi facendo. Nelle schede del registro già aperte i nuovi pulsanti compaiono da soli; se non li vedi, ricarica la pagina.
 3. Se non succede, vai su `chrome://extensions` e premi **Ricarica** (la freccia circolare) su *Argo DidUP Booster*.
-4. Se il testo delle [avvertenze d'uso](#avvertenze-duso) è cambiato (è il caso della **1.4.1**), le Impostazioni te le mostrano di nuovo e l'estensione resta ferma finché non le riaccetti: vedi [Aggiornare alla 1.4.1](#aggiornare-alla-141-avvertenze-da-riaccettare).
+4. Se il testo delle [avvertenze d'uso](#avvertenze-duso) è cambiato (è il caso del passaggio dalla 1.3 alla **1.4**), le Impostazioni te le mostrano di nuovo e l'estensione resta ferma finché non le riaccetti: vedi [Aggiornare dalla 1.3 alla 1.4](#aggiornare-dalla-13-alla-14-avvertenze-da-riaccettare).
 
 ## Disinstallare l'estensione
 
@@ -314,7 +315,7 @@ Con la disinstallazione Chrome cancella le impostazioni dell'estensione: se vuoi
 | Problema | Cosa fare |
 |---|---|
 | L'icona ha un punto esclamativo e si aprono sempre le Impostazioni | Non hai ancora accettato le [avvertenze d'uso](#avvertenze-duso) (oppure manca il codice scuola). Leggile e accettale: fino ad allora l'estensione non fa nulla. |
-| Dopo l'aggiornamento sono spariti i pulsanti e l'accesso automatico | Le [avvertenze d'uso](#avvertenze-duso) vanno accettate (dalla 1.3.0) e di nuovo dopo l'aggiornamento alla 1.4.1, che ha un testo nuovo sulla presa visione della Bacheca: apri le Impostazioni con un clic sull'icona e [riaccettale](#aggiornare-alla-141-avvertenze-da-riaccettare). |
+| Dopo l'aggiornamento sono spariti i pulsanti e l'accesso automatico | Le [avvertenze d'uso](#avvertenze-duso) vanno accettate (dalla 1.3.0) e di nuovo dopo l'aggiornamento dalla 1.3 alla 1.4, che ha un testo nuovo sulla presa visione della Bacheca: apri le Impostazioni con un clic sull'icona e [riaccettale](#aggiornare-dalla-13-alla-14-avvertenze-da-riaccettare). |
 | Al clic sull'icona non succede nulla | Vai su `chrome://extensions` e premi **Ricarica** sull'estensione. Controlla che la *Modalità sviluppatore* sia attiva. |
 | Si aprono le Impostazioni invece di Argo | Manca il **codice scuola**: inseriscilo. |
 | Nella pagina del Ministero non viene scelto il provider | Controlla di aver scelto il **Provider SPID** nelle Impostazioni. Con *"Scelgo ogni volta"* l'elenco viene aperto e scegli tu. |
@@ -325,8 +326,9 @@ Con la disinstallazione Chrome cancella le impostazioni dell'estensione: se vuoi
 | Dopo circa un'ora Argo chiede di nuovo SPID o CIE | Controlla che in *Impostazioni → Scuola e accesso* sia attiva **Spunta «Ricordami»** e rifai l'accesso una volta: da lì in poi Argo rinnova l'accesso da solo. La riga di stato in *Impostazioni → Sessione* dice quando e perché la sessione è scaduta. |
 | Il registro si è ricaricato da solo | È il mantenimento della sessione: succede solo dopo 10 minuti senza usarlo e mai con una finestra di DidUP aperta. Puoi spegnerlo in *Impostazioni → Sessione*. |
 | Non vedo i pulsanti Firma e Appello | Controlla di aver scritto **Cognome** e **Nome** in *Impostazioni → Scuola e accesso*: senza, restano disattivati. Poi controlla che siano attivi in *Impostazioni → Funzioni nel registro*. Compaiono nella barra in alto del registro dopo l'accesso; se la barra è nascosta (schermata ingrandita) stanno in basso a destra. Prova a cambiare posizione o a ricaricare la pagina. |
-| Il pulsante della Bacheca non compare | Controlla che *Apri file nei Messaggi Bacheca* sia attivo in *Impostazioni → Funzioni nel registro*. Compare solo nella schermata **Messaggi Bacheca** (menu *Bacheca*), quando la tabella ha le colonne *File* e *PRESA VISIONE*. |
-| La presa visione non viene accettata dopo aver aperto i file | Se nel frattempo la pagina del registro si è ricaricata, DidUP non ricorda più i file aperti: premi di nuovo il pulsante della Bacheca, poi fai la presa visione. |
+| Il pulsante *Apri file* non compare | Controlla che *Apri file dei messaggi (Bacheca)* sia attivo in *Impostazioni → Funzioni nel registro*. Sta nella **barra in alto**, a destra di *Appello*, in tutte le schermate del registro (anche senza cognome e nome del docente). Nelle schermate senza la barra (per esempio a tutto schermo) i pulsanti stanno in basso a destra. |
+| *Apri file* dice che non trova «Messaggi da leggere» o la tabella | Apri tu i Messaggi Bacheca dal menu a sinistra (*Bacheca → Messaggi da leggere*) e premi di nuovo il pulsante: se sei già in quella schermata, l'estensione non usa il menu. Se succede sempre, [segnalalo](https://github.com/madxit/argo_didup_booster/issues) copiando il passo in rosso. |
+| La presa visione non viene accettata dopo aver aperto i file | Se nel frattempo la pagina del registro si è ricaricata, DidUP non ricorda più i file aperti: premi di nuovo *Apri file*, poi fai la presa visione. |
 | Con la CIE l'estensione non preme «Prosegui» | Controlla in *Impostazioni → Scuola e accesso* di avere *Entro con CIE* e la casella *Clicca in automatico sul tasto "Prosegui"…* spuntata. L'estensione lo preme solo se l'accesso è partito da Argo da meno di 10 minuti. |
 | Il pulsante «Argomenti e compiti» non compare | Controlla che sia attivo in *Impostazioni → Funzioni nel registro*. Compare solo nella schermata di **modifica** di una lezione, a destra sulla riga di *Registro di classe · Docenti ed alunni*. |
 | Voglio rivedere la guida | Spunta la casella della guida in *Impostazioni → Funzioni nel registro*. |

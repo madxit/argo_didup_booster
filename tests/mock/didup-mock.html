@@ -12,6 +12,11 @@
   .x-treelist-root-container, .x-treelist-container { list-style: none; margin: 0; padding: 0; }
   .x-treelist-row { padding: 10px 14px; cursor: pointer; }
   .x-treelist-item-wrap { display: flex; gap: 8px; }
+  .x-treelist-item-expandable:not(.x-treelist-item-expanded) > .x-treelist-container { display: none; }   /* gruppo chiuso */
+  .x-treelist-item-expandable > .x-treelist-row .x-treelist-item-expander { margin-left: auto; width: 12px; }
+  .x-treelist-item-expandable > .x-treelist-row .x-treelist-item-expander::before { content: '▸'; }
+  .x-treelist-item-expanded > .x-treelist-row .x-treelist-item-expander::before { content: '▾'; }
+  .x-treelist-container .x-treelist-row { padding-left: 30px; }
   #desktop { flex: 1; padding: 10px; position: relative; }
   .dashboard-card { display: inline-block; vertical-align: top; width: 280px; border: 1px solid #ddd; margin: 8px; padding: 8px; }
   .x-hidden-display { display: none !important; }
@@ -30,6 +35,8 @@
   .gridPanelDefaultBorder { margin: 20px; border: 1px solid #ccc; }
   .x-grid-header-ct { display: flex; background: #f3f5f8; }
   .x-column-header { box-sizing: border-box; padding: 6px; font-weight: 600; border-right: 1px solid #ddd; }
+  /* come in Ext: testo per i lettori di schermo, fuori dallo schermo (c'è in ogni intestazione di colonna) */
+  .x-hidden-offsets { display: block !important; visibility: hidden !important; position: absolute !important; top: -10000px !important; }
   .bacheca .x-grid-view { max-height: 360px; overflow-y: auto; }
   .bacheca table.x-grid-item, .bacheca table.x-grid-item tbody { display: block; } .bacheca td.x-grid-cell { height: 40px; box-sizing: border-box; overflow: hidden; }
   a.file-icon { display: inline-block; width: 20px; height: 24px; background: #1f5c8b; border-radius: 3px; cursor: pointer; }
@@ -44,6 +51,12 @@
 <div id="menu" class="x-treelist x-treelist-nav"></div>
 <div id="desktop"></div>
 <script>
+  // Intestazione di colonna con il markup vero di Ext 6 (DidUP 4.55.0): accanto al titolo c'è sempre
+  // il testo nascosto «Cell value has been edited» (x-hidden-offsets), che fa parte del textContent.
+  function colHeader(id, text, style = '') {
+    return `<div class="x-column-header" id="${id}" style="${style}"><div class="x-column-header-inner"><div class="x-column-header-text-container"><div class="x-column-header-text-wrapper">` +
+      `<div class="x-column-header-text"><span class="x-column-header-text-inner">${text}</span></div><span id="${id}-dirty-cell-text" class="x-hidden-offsets">Cell value has been edited</span></div></div></div></div>`;
+  }
 (() => {
   const DEFAULT = {
     classi: [
@@ -71,12 +84,16 @@
       { data: '2026-11-16', categoria: 'Circolari', oggetto: 'Circolare n. 99 - Uscita didattica', file: ['circolare_99.pdf'], pv: true, pvFatta: false }
     ],
     bufferRows: 0,          // > 0: come Ext, la tabella disegna solo alcune righe alla volta
-    openSelf: false         // come la web app di DidUP: window.open(url, '_self')
+    openSelf: false,        // come la web app di DidUP: window.open(url, '_self')
+    // Menu «Bacheca → Messaggi da leggere»: gruppo aperto all'inizio? clic sulla voce senza effetto
+    // (per provare il ripiego del ponte)? ritardo del clic (Ext: createBuffered di 500 ms)
+    bachecaMenuAperto: false, bachecaMenuBroken: false, menuDelay: 500
   };
   const cfg = Object.assign({}, DEFAULT, JSON.parse(decodeURIComponent(location.hash.slice(1) || '%7B%7D')));
   const signed = new Set(cfg.signed);
   const log = window.__didup = { homeClicks: 0, apiHome: 0, signClicks: [], unsignAttempts: 0, otherClicks: 0, opened: [], appelloOpened: 0, cfg,
-    bachecaFileClicks: [], allegatoClicks: [], presaVisioneClicks: 0, bachecaBack: 0, allegatiBack: 0, windowOpens: [] };
+    bachecaFileClicks: [], allegatoClicks: [], presaVisioneClicks: 0, bachecaBack: 0, allegatiBack: 0, windowOpens: [],
+    bachecaGroupToggles: 0, bachecaMenuClicks: 0, apiBacheca: 0, gestioneBachecaClicks: 0, homeMessaggiClicks: 0 };
   let seq = 1000;
   const nextId = x => `${x}-${++seq}`;
   const $d = document.getElementById('desktop');
@@ -95,16 +112,29 @@
       <div class="x-treelist-row"><div class="x-treelist-item-wrap"><div class="x-treelist-item-icon ${icon}"></div>
       <div class="x-treelist-item-text">${text}</div><div class="x-treelist-item-expander"></div></div></div>
       <ul class="x-treelist-container"></ul></li>`;
+  // Gruppo come in DidUP 4.55.0: «Bacheca» (expandable, chiuso finché non si clicca) con le voci
+  // «Messaggi da leggere» (letturabachecaview, data-recordid 27) e «Gestione Bacheca».
+  const group = (key, icon, text, open, children) => `<li class="x-treelist-item x-treelistitem x-treelist-item-with-icon x-treelist-item-expandable${open ? ' x-treelist-item-expanded' : ''}" data-menu="${key}">
+      <div class="x-treelist-row"><div class="x-treelist-item-wrap"><div class="x-treelist-item-icon ${icon}"></div>
+      <div class="x-treelist-item-text">${text}</div><div class="x-treelist-item-expander"></div></div></div>
+      <ul class="x-treelist-container">${children}</ul></li>`;
   menu.innerHTML = `<ul class="x-treelist-root-container">
     ${cfg.homeMenu ? item('home', 'menuicon menuicon-menu-home', 'Home') : ''}
     <li class="x-treelist-item x-treelist-item-expandable" data-menu="oggi"><div class="x-treelist-row"><div class="x-treelist-item-wrap">
       <div class="x-treelist-item-icon menuicon menuicon-menu-registro"></div><div class="x-treelist-item-text">Registro</div></div></div>
       <ul class="x-treelist-container">${item('planning', 'x-fa fa-calendar', 'Planning Settimanale')}</ul></li>
-    ${item('bacheca', 'menuicon', 'Bacheca')}</ul>`;
+    ${group('gruppo-bacheca', 'menuicon menuicon-menu-bacheca', 'Bacheca', cfg.bachecaMenuAperto,
+      item('letturabachecaview', 'x-fa fa-newspaper-o', 'Messaggi da leggere') + item('bachecamainview', 'x-fa fa-edit', 'Gestione Bacheca'))}</ul>`;
   menu.addEventListener('click', e => {               // Ext: listener "click" sull'elemento della treelist
     const li = e.target.closest('.x-treelist-item');
-    if (li && li.dataset.menu === 'home') { log.homeClicks++; if (!cfg.homeClickBroken) cleanDesktopAndShowHome(); }
-    if (li && li.dataset.menu === 'bacheca') openBacheca();
+    if (!li || !e.target.closest('.x-treelist-row') || e.target.closest('.x-treelist-row').parentElement !== li) return;
+    if (li.dataset.menu === 'home') { log.homeClicks++; if (!cfg.homeClickBroken) cleanDesktopAndShowHome(); }
+    if (li.dataset.menu === 'gruppo-bacheca') { log.bachecaGroupToggles++; li.classList.toggle('x-treelist-item-expanded'); }
+    if (li.dataset.menu === 'letturabachecaview') {
+      log.bachecaMenuClicks++;
+      if (!cfg.bachecaMenuBroken) setTimeout(openBacheca, cfg.menuDelay);   // onItemClick bufferizzato, poi cleanDesktop + push
+    }
+    if (li.dataset.menu === 'bachecamainview') log.gestioneBachecaClicks++;
   });
 
   function destroyAll() {
@@ -133,7 +163,10 @@
     withMask(() => {
       const v = document.createElement('div');
       v.id = nextId('dashboard-main-view');
-      v.innerHTML = `<div id="${nextId('dashboardview-docente')}"><div class="main-header-section-clean">Le mie classi</div></div>`;
+      // come nella Home vera: pulsante «Messaggi da leggere: N» (messaggi da leggere in classe), che NON è la voce del menu
+      v.innerHTML = `<div id="${nextId('dashboardview-docente')}"><div class="main-header-section-clean">Le mie classi</div>
+        <a class="x-btn" role="button" id="${nextId('button')}" data-qtip="Vai ai messaggi da leggere in classe"><span class="x-btn-inner">Messaggi da leggere: 2</span></a></div>`;
+      v.querySelector('[data-qtip="Vai ai messaggi da leggere in classe"]').addEventListener('click', () => log.homeMessaggiClicks++);
       for (const c of cfg.classi) {
         const card = document.createElement('div');
         card.className = 'x-panel dashboard-card x-panel-default';
@@ -205,9 +238,9 @@
           <a class="base-registri-menu-button menu-registro-appello" role="button"><span class="x-btn-inner">Appello</span></a>
           <a class="base-registri-menu-button menu-registro-note" role="button"><span class="x-btn-inner">Note</span></a></div>
         <div class="x-grid" id="${nextId('gridpanel')}"><div class="x-grid-header-ct">
-          <div class="x-column-header" id="col-firma"><span class="x-column-header-text">FIRMA</span></div>
-          <div class="x-column-header" id="col-docente"><span class="x-column-header-text">Docente</span></div>
-          <div class="x-column-header" id="col-materia"><span class="x-column-header-text">Materia</span></div></div>
+          ${colHeader('col-firma', 'FIRMA')}
+          ${colHeader('col-docente', 'Docente')}
+          ${colHeader('col-materia', 'Materia')}</div>
           <div class="x-grid-view"></div></div></div>`;
       $d.appendChild(v);
       views.registro = v;
@@ -285,7 +318,7 @@
             <a class="x-btn btn-grey" id="${nextId('button')}" role="button"><span class="x-btn-inner">Indietro</span></a></div>
           <div class="bacheca-ordina"><span>Ordina messaggi per</span>${['Data', 'Categoria', 'Messaggio', 'Inserimento', 'Documento'].map(t => `<label><input type="radio" name="ord">${t}</label>`).join('')}</div>
           <div class="x-panel x-grid gridPanelDefaultBorder" id="${nextId('gridpanel')}"><div class="x-grid-header-ct">` +
-            COLS.map(c => `<div class="x-column-header" id="${c.id}" style="${colStyle(c)}"><div class="x-column-header-inner"><div class="x-column-header-text"><span class="x-column-header-text-inner">${c.text}</span></div></div></div>`).join('') +
+            COLS.map(c => colHeader(c.id, c.text, colStyle(c))).join('') +
           `</div><div class="x-grid-view"></div></div></div>`;
       $d.appendChild(v);
       views.bacheca = v;
@@ -311,8 +344,8 @@
       a.id = nextId('grigliaallegatiperdownloadview');
       a.innerHTML = `<div class="padding-l-r-t" style="display:flex;padding:10px"><div style="flex:1"><div class="title-3 bolder">Lista Allegati del Messaggio</div></div>
           <a class="x-btn btn-grey" id="${nextId('button')}" role="button"><span class="x-btn-inner">Indietro</span></a></div>
-        <div class="x-panel x-grid" id="${nextId('gridpanel')}"><div class="x-grid-header-ct"><div class="x-column-header" id="gridcolumn-a1" style="width:200px">Allegato</div>
-          <div class="x-column-header" id="gridcolumn-a2" style="flex:1">Descrizione</div></div><div class="x-grid-view">` +
+        <div class="x-panel x-grid" id="${nextId('gridpanel')}"><div class="x-grid-header-ct">${colHeader('gridcolumn-a1', 'Allegato', 'width:200px')}
+          ${colHeader('gridcolumn-a2', 'Descrizione', 'flex:1')}</div><div class="x-grid-view">` +
         msg.file.map((f, i) => `<table class="x-grid-item" data-recordindex="${i}" style="width:100%"><tbody><tr class="x-grid-row" style="display:flex">
           <td class="x-grid-cell" data-columnid="gridcolumn-a1" style="width:200px"><div class="x-grid-cell-inner"><a href='javascript:void(0)' alt ='${f}'>${f}</a></div></td>
           <td class="x-grid-cell" data-columnid="gridcolumn-a2" style="flex:1"><div class="x-grid-cell-inner">Allegato ${i + 1}</div></td></tr></tbody></table>`).join('') + `</div></div>`;
@@ -378,9 +411,12 @@
     } }
   };
   window.getUrlBase = () => '/api/';
-  window.WSX = { util: Object.assign({ IDXMENUDASH: 'dashboard-main-view' }, cfg.pk ? { getAnagrafePK: () => 'me' } : {}),
+  window.WSX = { util: Object.assign({ IDXMENUDASH: 'dashboard-main-view', IDXSUBMENUBACHECALETTURA: 'letturabachecaview' }, cfg.pk ? { getAnagrafePK: () => 'me' } : {}),
     app: { getMainView: () => ({
-      getController: () => ({ clickMenuItem: id => { if (id === 'dashboard-main-view') { log.apiHome++; cleanDesktopAndShowHome(); } } }),
+      getController: () => ({ clickMenuItem: id => {
+        if (id === 'dashboard-main-view') { log.apiHome++; cleanDesktopAndShowHome(); }
+        if (id === 'letturabachecaview') { log.apiBacheca++; openBacheca(); }
+      } }),
       getViewModel: () => ({ getStore: n => n === 'userdata' ? { getAt: () => rec({ descutente: cfg.utente, anagrafePK: 'me' }) } : null })
     }) } };
 

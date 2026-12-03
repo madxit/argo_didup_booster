@@ -234,13 +234,13 @@ await evaluate(`document.getElementById('showAppello').click(); document.getElem
 await sleep(200);
 s = await store();
 let vis = await visibleInPreview();
-check(s.showAppello === false && s.showArgomenti === false && s.showFirma !== false && s.guidaPulsanti === false && vis.buttons.join() === 'firma' && !vis.pill,
+check(s.showAppello === false && s.showArgomenti === false && s.showFirma !== false && s.guidaPulsanti === false && vis.buttons.join() === 'firma,bacheca' && !vis.pill,
   'Appello e Argomenti tolti: salvati e spariti dall\'anteprima; guida dei pulsanti spenta', JSON.stringify(vis));
 await shot('03d-funzioni', '#sec-funzioni');
 await evaluate(`document.getElementById('showAppello').click(); document.getElementById('showArgomenti').click(); document.getElementById('guidaPulsanti').click();`);
 await sleep(200);
 vis = await visibleInPreview();
-check(vis.buttons.join() === 'firma,appello' && vis.pill && (await store()).guidaPulsanti === true, '…e rimessi', JSON.stringify(vis));
+check(vis.buttons.join() === 'firma,appello,bacheca' && vis.pill && (await store()).guidaPulsanti === true, '…e rimessi (con «Apri file» a destra di Appello)', JSON.stringify(vis));
 
 // Modalità del pulsante di firma: «Firma ora» oppure «Firma ore di oggi»
 const firmaRow = () => evaluate(`const radios = [...document.querySelectorAll('input[name=firmaMode]')];
@@ -271,13 +271,13 @@ check(await evaluate(`return sanitizeSettings({ firmaMode: 'boh' }).settings.fir
 await evaluate(`const el = document.getElementById('docenteNome'); el.value = ''; el.dispatchEvent(new Event('input'));`);
 await sleep(600);
 fr = await firmaRow(); vis = await visibleInPreview();
-check(fr.missing && fr.switches === 'true,true,false' && vis.buttons.length === 0 && vis.pill && (await store()).docenteNome === '',
-  'manca il nome del docente: avviso, interruttori di Firma e Appello bloccati, nessun pulsante nell\'anteprima (Argomenti e compiti resta)', JSON.stringify({ fr, vis }));
+check(fr.missing && fr.switches === 'true,true,false' && vis.buttons.join() === 'bacheca' && vis.pill && (await store()).docenteNome === '',
+  'manca il nome del docente: avviso, interruttori di Firma e Appello bloccati, niente Firma/Appello nell\'anteprima («Apri file» e Argomenti e compiti restano)', JSON.stringify({ fr, vis }));
 await shot('03-funzioni-senza-docente', '#sec-funzioni');
 await evaluate(`const el = document.getElementById('docenteNome'); el.value = 'Mario'; el.dispatchEvent(new Event('input'));`);
 await sleep(600);
 fr = await firmaRow(); vis = await visibleInPreview();
-check(!fr.missing && fr.switches === 'false,false,false' && vis.buttons.join() === 'firma,appello', 'cognome e nome inseriti: Firma e Appello tornano attivi', JSON.stringify({ fr, vis }));
+check(!fr.missing && fr.switches === 'false,false,false' && vis.buttons.join() === 'firma,appello,bacheca', 'cognome e nome inseriti: Firma e Appello tornano attivi', JSON.stringify({ fr, vis }));
 await evaluate(`const el = document.getElementById('docenteNome'); el.value = 'MARIO'; el.dispatchEvent(new Event('input'));`);
 await sleep(600);
 // la sezione «Esporta / Importa» e l'anteprima non escono dai bordi
@@ -296,7 +296,7 @@ let pvs = await pv(`return { n: root.querySelectorAll('button.b').length, themes
   checked: document.querySelector('input[name=buttonsTheme]:checked').value, pos: document.querySelector('input[name=buttonsPosition]:checked').value,
   right: b.style.right, bg: getComputedStyle(root.querySelector('.b')).backgroundColor, border: getComputedStyle(root.querySelector('.b')).borderTopColor,
   pill: !!document.getElementById('pv-topics').shadowRoot.querySelector('.pill') };`);
-check(pvs.n === 2 && pvs.themes.length === 6 && pvs.themes[0] === 'argo' && pvs.firstLabel === 'Simil Argo (predefinito)' && pvs.checked === 'argo' && pvs.pos === 'right' &&
+check(pvs.n === 3 && pvs.themes.length === 6 && pvs.themes[0] === 'argo' && pvs.firstLabel === 'Simil Argo (predefinito)' && pvs.checked === 'argo' && pvs.pos === 'right' &&
   pvs.right && pvs.pill && pvs.bg === 'rgb(255, 255, 255)' && pvs.border === 'rgb(255, 150, 37)',
   'pulsanti: 6 stili, «Simil Argo» predefinito e in cima, a destra, anteprima con Firma, Appello e «Argomenti e compiti»', JSON.stringify(pvs));
 await shot('03b-pulsanti-simil-argo', '#sec-pulsanti');

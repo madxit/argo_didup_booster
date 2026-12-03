@@ -59,7 +59,7 @@ try {
   const oEval = async expr => (await b.send('Runtime.evaluate', { expression: expr, returnByValue: true, awaitPromise: true }, oS)).result.value;
   const dlgOpen = optT && await waitFor(() => oEval(`(() => { const d = document.getElementById('disclaimer-dialog'); return !!(d && d.open && d.getBoundingClientRect().width > 300); })()`), { label: 'avvertenze', timeout: 10000 }).catch(() => false);
   check('prima installazione: si aprono le impostazioni con le avvertenze da accettare', Boolean(dlgOpen));
-  await swEval(`chrome.storage.local.set({ codiceScuola: 'SG18328', docenteCognome: 'ROSSI', docenteNome: 'MARIO', autoLogin: false, keepAliveEnabled: false, guidaPulsanti: false, guidaArgomenti: false })`);
+  await swEval(`chrome.storage.local.set({ codiceScuola: 'SG18328', docenteCognome: 'ROSSI', docenteNome: 'MARIO', autoLogin: false, keepAliveEnabled: false, guidaPulsanti: false, guidaArgomenti: false, guidaBacheca: false })`);
   const { targetId: nT } = await b.send('Target.createTarget', { url: `https://www.portaleargo.it/voti/?classic#${encodeURIComponent(JSON.stringify({ times }))}` });
   const { sessionId: nS } = await b.send('Target.attachToTarget', { targetId: nT, flatten: true });
   const nEval = async expr => (await b.send('Runtime.evaluate', { expression: expr, returnByValue: true, awaitPromise: true }, nS)).result.value;
@@ -75,7 +75,7 @@ try {
   check('avvertenze accettate nelle impostazioni: i pulsanti compaiono subito nel registro già aperto', Boolean(barAfter) && accepted && accepted.accepted === true && accepted.version === DISCLAIMER_VERSION, JSON.stringify(accepted));
   await b.send('Target.closeTarget', { targetId: nT });
 
-  await swEval(`chrome.storage.local.set({ disclaimer: ${JSON.stringify(DISCLAIMER_OK)}, codiceScuola: 'SG18328', autoLogin: false, keepAliveEnabled: false, guidaPulsanti: false, guidaArgomenti: false })`);
+  await swEval(`chrome.storage.local.set({ disclaimer: ${JSON.stringify(DISCLAIMER_OK)}, codiceScuola: 'SG18328', autoLogin: false, keepAliveEnabled: false, guidaPulsanti: false, guidaArgomenti: false, guidaBacheca: false })`);
   for (const t of (await b.send('Target.getTargets')).targetInfos) if (t.url.includes('/options.html')) await b.send('Target.closeTarget', { targetId: t.targetId });
 
   async function scenario(label, cfg, action, keepOpen = false) {
@@ -170,25 +170,29 @@ try {
   check('prima apertura del registro: guida dei pulsanti (aggiunti da «Argo DidUP Booster»), poi spenta', /Argo DidUP Booster/.test(guide || '') && stored === false, guide);
   await b.send('Target.closeTarget', { targetId: gT });
 
-  // Messaggi Bacheca: pulsante nel mondo isolato, window.open di DidUP trattenuto dal ponte (mondo MAIN),
+  // Messaggi Bacheca: pulsante «Apri file» nella barra (mondo isolato), dalla Home al menu
+  // «Bacheca → Messaggi da leggere», window.open di DidUP trattenuto dal ponte (mondo MAIN),
   // file aperti dal service worker vero in nuove schede (senza, Chrome bloccherebbe i popup)
   console.log('\n[Messaggi Bacheca]');
   await swEval(`chrome.storage.local.set({ guidaBacheca: false })`);
-  const { targetId: bT } = await b.send('Target.createTarget', { url: `https://www.portaleargo.it/voti/?classic#${encodeURIComponent(JSON.stringify({ start: 'bacheca', delay: 150 }))}` });
+  const { targetId: bT } = await b.send('Target.createTarget', { url: `https://www.portaleargo.it/voti/?classic#${encodeURIComponent(JSON.stringify({ delay: 150 }))}` });
   const { sessionId: bS } = await b.send('Target.attachToTarget', { targetId: bT, flatten: true });
   const bEval = async expr => (await b.send('Runtime.evaluate', { expression: expr, returnByValue: true, awaitPromise: true }, bS)).result.value;
-  await waitFor(() => bEval(`(() => { const h = document.querySelector('[data-argo-assistant="bacheca"]'); return !!(h && h.style.display !== 'none' && h.getBoundingClientRect().width > 0); })()`),
-    { label: 'pulsante della Bacheca', timeout: 15000 });
-  await bEval(`document.querySelector('[data-argo-assistant="bacheca"]').shadowRoot.querySelector('.b').click()`);
-  await waitFor(() => bEval(`(() => { const r = document.querySelector('[data-argo-assistant="bacheca-run"]'); const a = r && r.shadowRoot.querySelector('.askbox');
-    if (a && !a.hidden) { r.shadowRoot.querySelector('.yes').click(); return true; } return false; })()`), { label: 'domanda', timeout: 15000 });
-  const bOut = await waitFor(() => bEval(`(() => { const r = document.querySelector('[data-argo-assistant="bacheca-run"]').shadowRoot; const x = r.querySelector('.result');
+  const bButton = `document.querySelector('[data-argo-assistant="toolbar"]')?.shadowRoot.querySelector('[data-action="bacheca"]')`;
+  await waitFor(() => bEval(`(() => { const x = ${bButton}; return !!(x && x.getBoundingClientRect().width > 0); })()`),
+    { label: 'pulsante «Apri file» nella barra', timeout: 15000 });
+  await bEval(`${bButton}.click()`);
+  await waitFor(() => bEval(`(() => { const r = document.querySelector('[data-argo-assistant="run"]'); const a = r && r.shadowRoot.querySelector('.askbox');
+    if (a && !a.hidden) { r.shadowRoot.querySelector('.yes').click(); return true; } return false; })()`), { label: 'domanda', timeout: 25000 });
+  const bOut = await waitFor(() => bEval(`(() => { const r = document.querySelector('[data-argo-assistant="run"]').shadowRoot; const x = r.querySelector('.result');
     return x && !x.hidden ? { result: x.textContent, steps: [...r.querySelectorAll('li')].map(l => l.textContent) } : null; })()`), { label: 'esito Bacheca', timeout: 40000 });
   for (const st of bOut.steps) console.log('    ·', st);
   console.log('    =', bOut.result);
   await sleep(800);
   const fileTabs = (await b.send('Target.getTargets')).targetInfos.filter(t => t.type === 'page' && t.url.startsWith('https://files.example.test/'));
   const bLog = await bEval('JSON.parse(JSON.stringify(window.__didup))');
+  check('Bacheca: dalla Home, «Messaggi da leggere» cliccato nel menu a sinistra (gruppo «Bacheca» aperto prima)',
+    bLog.bachecaGroupToggles === 1 && bLog.bachecaMenuClicks === 1 && bLog.apiBacheca === 0 && bLog.homeMessaggiClicks === 0, JSON.stringify(bLog));
   check('Bacheca: aperto il primo file dei 2 messaggi con la presa visione da fare, in nuove schede del service worker',
     fileTabs.map(t => t.url).sort().join() === 'https://files.example.test/circolare_101.pdf,https://files.example.test/circolare_99.pdf' && bLog.allegatoClicks.length === 2,
     JSON.stringify({ tabs: fileTabs.map(t => t.url), log: bLog }));

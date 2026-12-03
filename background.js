@@ -394,7 +394,7 @@ async function injectIntoOpenArgoTabs() {
     const target = { tabId: tab.id };
     chrome.scripting.executeScript({ target, files: ['page-bridge.js'], world: 'MAIN' })
       .then(() => chrome.scripting.executeScript({
-        target, files: ['settings.js', 'content-common.js', 'sessione.js', 'argomenti.js', 'azioni.js', 'toolbar.js', 'bacheca.js']
+        target, files: ['settings.js', 'content-common.js', 'sessione.js', 'argomenti.js', 'azioni.js', 'bacheca.js', 'toolbar.js']
       }))
       .catch(() => { /* scheda non accessibile (es. scartata) */ });
   }
