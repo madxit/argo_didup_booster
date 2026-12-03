@@ -82,26 +82,34 @@
         </div>
       </div>
 
-      <div class="grid-2">
-        <fieldset class="field">
-          <legend>Entro con</legend>
-          <div class="segmented" role="radiogroup">
-            <label><input type="radio" name="loginMethod" value="spid"><span>SPID</span></label>
-            <label><input type="radio" name="loginMethod" value="cie"><span>CIE</span></label>
+      <!-- Metodo di accesso: sotto il selettore SPID/CIE un solo riquadro (la freccetta indica il metodo
+           scelto) con l'opzione di quel metodo. Le due opzioni hanno la stessa forma (riga con scritta e
+           comando, poi la spiegazione) e stanno una sopra l'altra: cambiando metodo l'altezza non cambia.
+           Quella del metodo non scelto ha la classe «off» (invisibile e inerte, vedi updateProviderField). -->
+      <fieldset class="field login-method">
+        <legend>Entro con</legend>
+        <div class="segmented" role="radiogroup" aria-label="Entro con">
+          <label><input type="radio" name="loginMethod" value="spid"><span>SPID</span></label>
+          <label><input type="radio" name="loginMethod" value="cie"><span>CIE</span></label>
+        </div>
+        <div class="method-panel">
+          <div class="method-option" id="spid-provider-field">
+            <div class="method-option-head">
+              <label for="spidProvider">Provider SPID</label>
+              <select id="spidProvider"></select>
+            </div>
+            <p class="hint">Lo stesso che scegli nella pagina del Ministero (eid.istruzione.it).</p>
           </div>
-        </fieldset>
-        <div class="field" id="spid-provider-field">
-          <label for="spidProvider">Provider SPID</label>
-          <select id="spidProvider"></select>
-          <p class="hint">Lo stesso che scegli nella pagina del Ministero (eid.istruzione.it).</p>
+          <div class="method-option off" id="cie-prosegui-field" inert>
+            <label class="method-option-head">
+              <input type="checkbox" id="cieProsegui" class="switch">
+              <span>Clicca in automatico sul tasto "Prosegui" una volta autenticati con CIE</span>
+            </label>
+            <p class="hint">Dopo che hai inquadrato il QR code con l'app CieID, la pagina della CIE chiede di premere
+              «Prosegui»: lo fa l'estensione, solo se l'accesso è partito da Argo.</p>
+          </div>
         </div>
-        <div class="field" id="cie-prosegui-field" hidden>
-          <label class="check-row"><input type="checkbox" id="cieProsegui">
-            <span>Clicca in automatico sul tasto "Prosegui" una volta autenticati con CIE</span></label>
-          <p class="hint">Dopo che hai inquadrato il QR code con l'app CieID, la pagina della CIE chiede di premere
-            «Prosegui»: lo fa l'estensione, solo se l'accesso è partito da Argo.</p>
-        </div>
-      </div>
+      </fieldset>
 
       <label class="switch-row">
         <input type="checkbox" id="autoLogin" class="switch">

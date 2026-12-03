@@ -697,23 +697,35 @@ await setStore({ codiceScuola: 'SG18328' });
 await navigate(`${BASE}/ext/options.html`, 600);
 check(await evaluate(`return document.getElementById('spidProvider').options.length`) === 13, 'elenco dei 12 provider SPID + "scelgo ogni volta"');
 await evaluate(`const sel = document.getElementById('spidProvider'); sel.value = 'arubaid'; sel.dispatchEvent(new Event('change'));`);
+// Riquadro sotto «Entro con» (1.4.4): stessa altezza con SPID e con CIE, freccetta sotto il metodo scelto.
+const metodo = `(() => { const p = document.querySelector('.method-panel'), pr = p.getBoundingClientRect();
+  const seg = document.querySelector('input[name=loginMethod]:checked + span').getBoundingClientRect();
+  const caret = parseFloat(getComputedStyle(p, '::before').left) + 5;
+  return { h: Math.round(pr.height), caretOk: Math.abs(pr.left + caret - (seg.left + seg.width / 2)) < 2 }; })()`;
+const conSpid = await evaluate(`return ${metodo}`);
 await evaluate(`document.querySelector('input[name=loginMethod][value=cie]').click();`);
-await sleep(150);
+await sleep(300);
+const conCie = await evaluate(`return ${metodo}`);
+check(conSpid.caretOk && conCie.caretOk && conSpid.h === conCie.h && conSpid.h > 40,
+  `riquadro del metodo: stessa altezza con SPID e CIE (${conSpid.h}/${conCie.h} px), freccetta sotto il metodo scelto`);
+check(await evaluate(`return document.getElementById('cieProsegui').classList.contains('switch') && document.getElementById('spid-provider-field').inert && !document.getElementById('cie-prosegui-field').inert`),
+  'con CIE: «Prosegui» è un interruttore; l\'opzione SPID è inerte');
 s = await store();
 check(s.spidProvider === 'arubaid' && s.loginMethod === 'cie' && await evaluate(`return document.getElementById('spidProvider').disabled`), 'metodo CIE salvato, provider disattivato');
-const vis = id => `(() => { const r = document.getElementById('${id}').getBoundingClientRect(); return r.width > 0 && r.height > 0; })()`;
+// L'opzione del metodo non scelto resta nel riquadro ma invisibile (visibility: hidden, dalla 1.4.4): conta anche quella.
+const vis = id => `(() => { const e = document.getElementById('${id}'), r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && e.checkVisibility({ visibilityProperty: true }); })()`;
 check(await evaluate(`return !${vis('spid-provider-field')} && ${vis('cie-prosegui-field')} && document.getElementById('cieProsegui').checked`),
-  'con CIE: «Provider SPID» nascosto, si vede la casella «Clicca in automatico sul tasto "Prosegui"…» (spuntata di default)');
+  'con CIE: «Provider SPID» nascosto, si vede l\'interruttore «Clicca in automatico sul tasto "Prosegui"…» (acceso di default)');
 await shot('19b-impostazioni-cie', `const r = document.getElementById('sec-scuola').getBoundingClientRect()`);
 await evaluate(`document.getElementById('cieProsegui').click();`);
 await sleep(150);
-check((await store()).cieProsegui === false, 'casella «Prosegui» tolta: salvata');
+check((await store()).cieProsegui === false, 'interruttore «Prosegui» spento: salvato');
 await evaluate(`document.getElementById('cieProsegui').click();`);
 await evaluate(`document.querySelector('input[name=loginMethod][value=spid]').click(); document.getElementById('autoLogin').click();`);
 await sleep(150);
 s = await store();
 check(s.loginMethod === 'spid' && s.autoLogin === false, 'SPID + accesso automatico disattivato salvati');
-check(await evaluate(`return ${vis('spid-provider-field')} && !${vis('cie-prosegui-field')}`), 'con SPID: si vede «Provider SPID», la casella della CIE no');
+check(await evaluate(`return ${vis('spid-provider-field')} && !${vis('cie-prosegui-field')}`), 'con SPID: si vede «Provider SPID», l\'interruttore della CIE no');
 await evaluate(`document.getElementById('autoLogin').click();`);
 await sleep(150);
 await shot('19-impostazioni-accesso', `const r = document.getElementById('sec-scuola').getBoundingClientRect()`);
