@@ -271,16 +271,19 @@ var BOOSTER_ICONS = {
   bacheca: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M10 15l4-4"/><path d="M11 11h3v3"/></svg>'
 };
 
+// Pulsanti nella barra in alto di DidUP (toolbar.js), in quest'ordine da sinistra.
+// `docente: true`: lavora sulle righe del docente, quindi serve cognome e nome.
+// «Apri file» (dalla 1.4.3 nella barra, a destra di Appello; prima stava sopra
+// l'intestazione «File» dei Messaggi Bacheca): apre i Messaggi Bacheca dal menu
+// e il primo file dei messaggi con la presa visione da fare (bacheca.js).
+// La presa visione resta sempre dell'utente.
 var BOOSTER_ACTIONS = [
-  { id: 'firma', setting: 'showFirma', label: 'Firma ora', tip: 'Firma ora: la tua lezione in corso o la prossima' },
-  { id: 'appello', setting: 'showAppello', label: 'Appello', tip: 'Appello: apre l\'appello della lezione più vicina all\'ora' }
+  { id: 'firma', setting: 'showFirma', docente: true, label: 'Firma ora', tip: 'Firma ora: la tua lezione in corso o la prossima' },
+  { id: 'appello', setting: 'showAppello', docente: true, label: 'Appello', tip: 'Appello: apre l\'appello della lezione più vicina all\'ora' },
+  { id: 'bacheca', setting: 'showBacheca', docente: false, label: 'Apri file',
+    tip: 'Apri file per messaggi per i quali non è ancora stata fatta la presa visione' }
 ];
-
-// Pulsante della schermata «Messaggi Bacheca» (bacheca.js): sopra l'intestazione
-// «File» della tabella. Apre il primo file dei messaggi la cui presa visione
-// non è ancora fatta; la presa visione resta sempre dell'utente.
-var BACHECA_ACTION = { id: 'bacheca', setting: 'showBacheca', label: 'Apri file',
-  tip: 'Apri file per messaggi per i quali non è ancora stata fatta la presa visione' };
+var BACHECA_ACTION = BOOSTER_ACTIONS[2];
 
 // Il pulsante di firma ha due modalità (Impostazioni → Funzioni nel registro):
 // `action` è l'azione di azioni.js che il pulsante avvia.
@@ -296,7 +299,7 @@ function firmaMode(s) {
 }
 
 // Firma e Appello lavorano sulle righe del docente: senza cognome e nome
-// (Impostazioni → Scuola e accesso) restano disattivati.
+// (Impostazioni → Scuola e accesso) restano disattivati. «Apri file» no.
 function hasDocente(s) {
   return Boolean(s && cleanText(s.docenteCognome) && cleanText(s.docenteNome));
 }
@@ -305,8 +308,8 @@ function hasDocente(s) {
 // modalità di firma scelta. Senza impostazioni: tutti, con le scritte predefinite.
 function enabledActions(s) {
   if (!s) return BOOSTER_ACTIONS;
-  if (!hasDocente(s)) return [];
-  return BOOSTER_ACTIONS.filter(a => s[a.setting] !== false).map(a => {
+  const conDocente = hasDocente(s);
+  return BOOSTER_ACTIONS.filter(a => s[a.setting] !== false && (conDocente || !a.docente)).map(a => {
     if (a.id !== 'firma') return a;
     const m = firmaMode(s);
     return { ...a, label: m.label, tip: m.tip, run: m.action };
@@ -339,7 +342,9 @@ function boosterButtonsCss() {
            font: 600 12px/1.3 system-ui, -apple-system, 'Segoe UI', sans-serif; pointer-events: none;
            opacity: 0; transition: opacity .12s; box-shadow: 0 4px 14px rgba(0,0,0,.2); z-index: 1; }
     .tip small { display: block; font-weight: 400; opacity: .8; }
-    .b:hover .tip, .b:focus-visible .tip { opacity: 1; }`;
+    .b:hover .tip, .b:focus-visible .tip { opacity: 1; }
+    /* scritta lunga di «Apri file» (ultimo pulsante, accanto all'aiuto): su due righe e aperta verso sinistra */
+    .b[data-action="bacheca"] .tip { white-space: normal; width: 240px; left: auto; right: -4px; transform: none; }`;
 }
 
 // Pulsante con icona e testo («Argomenti e compiti»), stesso stile (classe .pill).

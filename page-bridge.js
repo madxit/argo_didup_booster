@@ -16,6 +16,8 @@
 //                 per ogni riga del registro anche il docente e se è tua
 //                 (classi articolate e compresenze: più righe per la stessa ora)
 //   • goHome    → apre la Home (ripiego se la voce del menu non si trova)
+//   • goBacheca → apre «Bacheca → Messaggi da leggere» (ripiego se la voce del
+//                 menu non si trova o il clic non ha effetto): clickMenuItem di DidUP
 //   • viewVisible → una schermata di DidUP (xtype) è visibile?
 //   • bachecaInfo / bachecaMostra / bachecaAllegati → Messaggi Bacheca:
 //                 elenco dei messaggi (presa visione richiesta e fatta, numero
@@ -34,7 +36,7 @@
   // Canale versionato: dopo un aggiornamento dell'estensione il ponte nuovo
   // si aggiunge a quello vecchio (rimasto nella pagina) senza che entrambi
   // rispondano alle stesse richieste (es. un argomento inserito due volte).
-  const CHANNEL = 'v5';
+  const CHANNEL = 'v6';   // v6 dalla 1.4.3 (goBacheca)
   const FLAG = '__argoAssistantBridge_' + CHANNEL;
   if (window[FLAG]) return;
   window[FLAG] = true;
@@ -236,6 +238,18 @@
         return { ok: false, reason: 'not-available' };
       }
       ctrl.clickMenuItem(W.util.IDXMENUDASH);
+      return { ok: true };
+    },
+
+    // Come il clic su «Bacheca → Messaggi da leggere» nel menu a sinistra: DidUP
+    // (onMenuSelectionChange) apre bachecamainview con tipoGestione 'bachecaRegistro'.
+    goBacheca() {
+      const W = window.WSX;
+      const main = W && W.app && W.app.getMainView && W.app.getMainView();
+      const ctrl = main && main.getController && main.getController();
+      const id = W && W.util && W.util.IDXSUBMENUBACHECALETTURA;
+      if (!ctrl || typeof ctrl.clickMenuItem !== 'function' || !id) return { ok: false, reason: 'not-available' };
+      ctrl.clickMenuItem(id);
       return { ok: true };
     },
 

@@ -1,8 +1,9 @@
 // =====================================================================
 // toolbar.js — pulsanti dell'estensione nella barra in alto di DidUP
 // (content script sulle pagine del registro).
-//   • due pulsanti rotondi con un'icona: «Firma ora» e «Appello»; passando
-//     sopra con il mouse compare la scritta di cosa fanno
+//   • pulsanti rotondi con un'icona: «Firma ora», «Appello» e, a destra di
+//     Appello, «Apri file» dei Messaggi Bacheca (dalla 1.4.3, bacheca.js);
+//     passando sopra con il mouse compare la scritta di cosa fanno
 //   • posizione (destra, accanto al pulsante di aiuto · centro · sinistra)
 //     e stile si scelgono nelle impostazioni (BUTTON_THEMES in settings.js)
 //   • pannello dei passi sotto i pulsanti: cosa è stato cliccato, cosa non
@@ -191,10 +192,11 @@
   async function runAction(action) {
     // Il pulsante di firma avvia «Firma ora» o «Firma ore di oggi» secondo le impostazioni.
     const mode = firmaMode(settings);
-    const title = action === 'appello' ? 'Appello' : mode.label;
+    const bacheca = action === 'bacheca';
+    const title = bacheca ? 'Apri file dei messaggi' : action === 'appello' ? 'Appello' : mode.label;
     const run = action === 'firma' ? mode.action : action;
     if (running) { panel.show(); return; }
-    if (typeof ArgoAzioni === 'undefined') {
+    if (bacheca ? typeof ArgoBacheca === 'undefined' : typeof ArgoAzioni === 'undefined') {
       panel.open(title);
       panel.addStep({ text: 'La pagina non ha caricato gli script dell\'estensione: ricaricala e riprova.', kind: 'error' });
       panel.done({ ok: false });
@@ -206,10 +208,14 @@
     panel.open(title);
     let result;
     try {
-      result = await ArgoAzioni.esegui(run, s => panel.addStep(s), {
-        ask: (q, o) => panel.ask(q, o),
-        docente: { cognome: settings.docenteCognome, nome: settings.docenteNome }
-      });
+      // «Apri file»: apre i Messaggi Bacheca dal menu e il primo file dei messaggi con la
+      // presa visione da fare (la presa visione la fa sempre l'utente).
+      result = bacheca
+        ? await ArgoBacheca.esegui(s => panel.addStep(s), { ask: (q, o) => panel.ask(q, o) })
+        : await ArgoAzioni.esegui(run, s => panel.addStep(s), {
+          ask: (q, o) => panel.ask(q, o),
+          docente: { cognome: settings.docenteCognome, nome: settings.docenteNome }
+        });
     } catch (err) {
       result = { ok: false, error: String((err && err.message) || err) };
       panel.addStep({ text: 'Errore imprevisto: ' + result.error, kind: 'error' });
@@ -246,8 +252,12 @@
 
   let guideShown = false;
 
+  // Guida completa (guidaPulsanti) oppure, per chi l'aveva già vista prima della 1.4.3, solo
+  // il passo del nuovo pulsante «Apri file» (guidaBacheca).
+  const wantsGuide = () => Boolean(settings.guidaPulsanti || (settings.guidaBacheca && bar && bar.ids.includes('bacheca')));
+
   function guideReady() {
-    if (guideShown || !settings.guidaPulsanti || !bar || !bar.ids.length) return false;
+    if (guideShown || !bar || !bar.ids.length || !wantsGuide()) return false;
     if (document.visibilityState !== 'visible' || assistantGuide.isOpen() || running) return false;
     const where = bar.host.dataset.where;
     if (!where || where === 'hidden') return false;
@@ -260,10 +270,25 @@
     return !busy;
   }
 
+  const bachecaStep = () => ({
+    target: () => bar && bar.buttons.bacheca, round: true, title: 'Apri file dei messaggi',
+    text: 'Apre i Messaggi Bacheca dal menu a sinistra (Bacheca → Messaggi da leggere) e, dopo averti mostrato l\'elenco, ' +
+      'apre in nuove schede il primo file di ogni messaggio con la presa visione ancora da fare (occhio rosso).\n' +
+      'La presa visione NON la fa l\'estensione: la confermi sempre tu, cliccando l\'occhio rosso dopo aver letto.'
+  });
+
   function showGuide() {
     guideShown = true;
-    saveSettings({ guidaPulsanti: false }).catch(() => {});
     const btn = id => () => bar && bar.buttons[id];
+    if (!settings.guidaPulsanti) {
+      // solo il nuovo pulsante «Apri file»
+      saveSettings({ guidaBacheca: false }).catch(() => {});
+      assistantGuide.show([{ ...bachecaStep(), title: 'Nuovo pulsante: Apri file dei messaggi',
+        text: 'Questo pulsante non è di Argo: l\'ha aggiunto l\'estensione «Argo DidUP Booster».\n' + bachecaStep().text +
+          '\nPuoi toglierlo dalle impostazioni (Funzioni nel registro).' }]);
+      return;
+    }
+    saveSettings(bar.ids.includes('bacheca') ? { guidaPulsanti: false, guidaBacheca: false } : { guidaPulsanti: false }).catch(() => {});
     const steps = [{
       target: () => bar && bar.root.querySelector('.bar'), round: true,
       title: 'Nuovi pulsanti nel registro',
@@ -283,6 +308,7 @@
       text: 'Apre l\'appello della lezione più vicina all\'ora attuale, da qualsiasi schermata del registro.\n' +
         'DidUP lo permette dopo che hai firmato l\'ora: se non è possibile, il pannello ti dice perché.'
     });
+    if (bar.ids.includes('bacheca')) steps.push(bachecaStep());
     steps.push({
       target: () => bar && bar.root.querySelector('.bar'), round: true,
       title: 'Puoi cambiarli quando vuoi',
@@ -321,9 +347,10 @@
       accepted = disclaimerOk(changes.disclaimer.newValue);
       if (settings) tick();
     }
-    if (['buttonsTheme', 'buttonsPosition', 'docenteCognome', 'docenteNome', 'argoDashboardPattern', 'argoLoginUrl', 'showFirma', 'firmaMode', 'showAppello', 'guidaPulsanti'].some(k => k in changes)) {
+    if (['buttonsTheme', 'buttonsPosition', 'docenteCognome', 'docenteNome', 'argoDashboardPattern', 'argoLoginUrl', 'showFirma', 'firmaMode', 'showAppello', 'showBacheca', 'guidaPulsanti', 'guidaBacheca'].some(k => k in changes)) {
       settings = await loadSettings();
-      if (changes.guidaPulsanti && changes.guidaPulsanti.newValue === true) guideShown = false;   // riattivata dalle impostazioni
+      // riattivata dalle impostazioni
+      if ((changes.guidaPulsanti && changes.guidaPulsanti.newValue === true) || (changes.guidaBacheca && changes.guidaBacheca.newValue === true)) guideShown = false;
       applyTheme();
       tick();
       panel.position();
