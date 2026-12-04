@@ -5,10 +5,10 @@
 Estensione per **Google Chrome** pensata per i docenti che usano il registro elettronico **Argo DidUP**. Con un clic:
 
 - **Accesso automatico.** L'estensione compila il codice scuola, spunta «Ricordami», sceglie SPID (con il tuo provider) o CIE e ti porta all'autenticazione. A te resta solo confermare con l'app del provider o con la CIE; con la CIE, dopo il QR code preme anche **Prosegui**.
-- **Firma ora** oppure **Firma ore di oggi.** Un pulsante nella barra del registro trova la tua lezione leggendo gli orari dalla pagina e la firma; se preferisci, firma in una volta tutte le tue ore della giornata. Nelle classi articolate e in compresenza firma la **tua** riga, non quella del collega. Se l'ora non è in corso, prima ti chiede il permesso.
+- **Firma ora** oppure **Firma ore di oggi.** Un pulsante nella barra del registro trova la tua lezione leggendo gli orari nel giornale di classe e, prima di firmare, controlla che sia quella dell'ora attuale; se preferisci, firma in una volta tutte le tue ore della giornata dal *Planning Settimanale*. Nelle classi articolate e in compresenza firma la **tua** riga, non quella del collega. Se l'ora non è in corso, prima ti chiede il permesso.
 - **Appello.** Un pulsante nella barra del registro apre l'appello della lezione più vicina all'ora attuale, da qualsiasi schermata.
 - **Argomenti e compiti.** Mentre modifichi una lezione, inserisci con un clic gli argomenti (in *Attività svolta*) e i compiti (in *Compiti*) che hai preparato per ogni disciplina.
-- **File dei Messaggi Bacheca.** Il pulsante **Apri file** nella barra in alto, a destra di *Appello*, apre i Messaggi Bacheca dal menu e poi il primo file di ogni messaggio con la presa visione ancora da fare, così ti resta solo da cliccare l'occhio rosso. **La presa visione la fai sempre tu**: l'estensione non la clicca mai.
+- **File dei Messaggi Bacheca.** Il pulsante **Apri file** nella barra in alto, a destra di *Appello*, apre i Messaggi Bacheca dal menu e poi il primo file di ogni messaggio con la presa visione ancora da fare, così ti resta solo da cliccare l'occhio rosso; nella bacheca di una classe apre i file lì. **La presa visione (e la lettura in classe) la confermi sempre tu**: l'estensione non la clicca mai.
 - **Sessione sempre attiva.** Quando non usi il registro da qualche minuto, l'estensione ricarica la pagina e la sessione riparte, anche con la scheda in secondo piano. Mentre lavori non succede mai.
 
 Ogni funzione si può togliere dalle impostazioni. La prima volta che le incontri nel registro, una breve guida spiega cosa fanno.
@@ -80,7 +80,7 @@ Puoi rileggerle quando vuoi in *Impostazioni → Avvertenze d'uso → Rileggi le
 
 ### Aggiornare dalla 1.3 alla 1.4: avvertenze da riaccettare
 
-Se avevi già accettato le avvertenze con una versione 1.3, dopo l'aggiornamento alla **1.4** (in pratica alla 1.4.4, la prima pubblicata):
+Se avevi già accettato le avvertenze con una versione 1.3, dopo l'aggiornamento alla **1.4** (in pratica alla 1.4.6, la prima pubblicata):
 
 1. l'estensione **si ferma** finché non accetti il testo nuovo: niente accesso automatico, niente pulsanti nel registro, niente mantenimento della sessione; l'icona mostra il punto esclamativo rosso;
 2. si aprono da sole le **Impostazioni** con le avvertenze aggiornate (se non succede, fai clic sull'icona dell'estensione);
@@ -138,9 +138,12 @@ Se l'accesso non va a buon fine o lo annulli, per 90 secondi l'estensione non ri
 Con il pulsante **Firma ora**, da qualsiasi schermata del registro, l'estensione:
 
 1. clicca **Home** nel menu a sinistra e legge le tue lezioni di oggi;
-2. legge gli **orari** dalla pagina: dai dati della Home oppure, se lì mancano, dalla tabella del registro di classe (es. *08:00 - 09:00*);
+2. legge gli **orari**. La Home e il planning di DidUP non li mostrano più: ci sono solo nel **giornale di classe**, sotto l'icona di ogni ora (es. *08:50-09:40*), e ogni classe può avere i suoi. L'estensione entra nel giornale delle tue classi, una alla volta, finché non trova la lezione in corso: comincia da quella che, con gli orari già letti, è più vicina all'ora attuale. Gli orari letti restano in memoria nella scheda **fino a fine giornata**, così la volta dopo entra subito nella classe giusta. Se il giornale non scrive l'orario di un'ora (DidUP lo mostra solo per le ore configurate dalla scuola, spesso non dalla 7ª in su), l'estensione lo **stima** e lo dice nei passi: usa la stessa ora di un'altra tua classe con gli stessi orari, altrimenti le ore vicine della classe (per esempio la 7ª subito dopo la 6ª, con la stessa durata);
 3. sceglie la lezione **in corso**. Se non c'è, sceglie la **prossima più vicina**; se non ce ne sono più, l'**ultima passata non ancora firmata**;
-4. entra nel registro di quella classe, cerca la **tua riga** di quell'ora e clicca la sua icona arancione **"da firmare"**. Firma anche le altre tue ore consecutive nella stessa classe (es. 2ª e 3ª ora).
+4. entra nel registro di quella classe e, **prima di firmare, controlla l'orario nel giornale di quella classe**: se la fascia dell'ora non contiene l'ora attuale, ti chiede il permesso (vedi sotto);
+5. cerca la **tua riga** di quell'ora e clicca la sua icona arancione **"da firmare"**. Firma anche le altre tue ore consecutive nella stessa classe (es. 2ª e 3ª ora).
+
+Se gli orari del giornale sono cambiati rispetto a quelli letti prima nella giornata, l'estensione lo scrive in giallo e rifà la scelta con quelli nuovi.
 
 **Classi articolate e compresenze.** Nella stessa ora possono esserci più righe, una per docente. L'estensione firma solo la riga che è tua e ignora quelle dei colleghi, anche se sono già firmate. La riconosce, in quest'ordine:
 - dai dati di DidUP (il docente collegato);
@@ -153,7 +156,7 @@ Se la Home mostra l'ora in corso come già firmata, l'estensione controlla nel r
 
 <img src="docs/img/pannello-firma.png" alt="Passi di Firma ora in una classe articolata" width="560">
 
-**Quando ti chiede il permesso.** Se la fascia oraria dell'ora da firmare **contiene l'ora attuale**, la firma subito. Altrimenti, per esempio per la prossima lezione mentre sei in intervallo, ti chiede prima se procedere:
+**Quando ti chiede il permesso.** Se la fascia oraria dell'ora da firmare, letta nel giornale di quella classe (o stimata, se il giornale non la scrive), **contiene l'ora attuale**, la firma subito. Altrimenti, per esempio per la prossima lezione mentre sei in intervallo, ti chiede prima se procedere:
 
 <img src="docs/img/pannello-domanda.png" alt="Richiesta di permesso per firmare un'ora non in corso" width="560">
 
@@ -174,11 +177,11 @@ In **Impostazioni → Funzioni nel registro**, nella riga della firma, puoi sceg
 
 Con *Firma ore di oggi* l'estensione:
 
-1. clicca **Home** e legge le tue lezioni di oggi;
-2. ti mostra l'**elenco delle ore non ancora firmate** (es. *3A 1ª, 2ª · 4B 3ª · 5C 5ª*) e chiede una sola conferma: con **Non firmare**, o chiudendo il pannello, non tocca nulla;
-3. entra nel registro di ogni classe, una alla volta, e clicca l'icona arancione *da firmare* delle **tue** righe, con le stesse regole di *Firma ora* (mai un'ora già firmata, mai la riga di un collega);
-4. finito il giro delle classi **torna alla Home** di DidUP (solo *Firma ore di oggi*: *Firma ora* resta nel registro della classe);
-5. riepiloga le ore firmate. Se un'ora non si può firmare (per esempio nel registro è assegnata a un collega) la salta, firma le altre e ti dice quale resta da firmare a mano.
+1. apre il **Planning Settimanale** dal menu a sinistra (*Registro → Planning Settimanale*) e trova la **colonna di oggi** dalla data scritta in cima;
+2. ti mostra l'**elenco delle ore non ancora firmate** di oggi (es. *3A 1ª, 2ª · 4B 3ª · 5C 5ª*) e chiede una sola conferma: con **Non firmare**, o chiudendo il pannello, non tocca nulla;
+3. per ogni ora clicca nel planning l'icona arancione *da firmare* della colonna di oggi, come faresti tu: DidUP firma la lezione e apre il giornale di classe, dove l'estensione controlla che la **tua** riga risulti firmata (se DidUP ha solo aperto il giornale, la firma da lì con le regole di *Firma ora*). Poi torna al planning per l'ora successiva. Non clicca mai un'icona già firmata, né le ore degli altri giorni;
+4. finito il giro **torna alla Home** di DidUP (solo *Firma ore di oggi*: *Firma ora* resta nel registro della classe);
+5. riepiloga le ore firmate. Se un'ora non si può firmare (per esempio nel giornale è assegnata a un collega) la salta, firma le altre e ti dice quale resta da firmare a mano.
 
 Tieni presente che firma anche le ore non ancora iniziate: usala se nella tua scuola è permesso firmare in anticipo.
 
@@ -206,6 +209,8 @@ Quando lo premi, l'estensione:
 4. per ogni messaggio clicca l'icona della colonna **File**, nell'elenco degli allegati clicca il **primo file** e torna ai Messaggi Bacheca con **Indietro**. Il file si apre in una **nuova scheda in secondo piano**, così resti sul registro;
 5. salta i messaggi senza file (la presa visione si può fare subito) e quelli di cui hai già aperto un file; se non c'è niente da aprire te lo dice;
 6. alla fine resta nei Messaggi Bacheca e ti ricorda di fare la presa visione.
+
+**Bacheca della classe.** Se premi **Apri file** mentre sei nella bacheca di una classe (*Messaggi bacheca da leggere in classe*, che si apre dal pulsante *Messaggi da leggere in classe* del giornale di classe o della Home), l'estensione **resta lì** e non va nei Messaggi Bacheca della scuola: apre il primo file di ogni messaggio con la lettura in classe ancora da confermare (occhio rosso nella colonna *LETTURA IN CLASSE*), con gli stessi passi. Anche la **conferma della lettura in classe la fai sempre tu**: l'estensione non clicca mai quella colonna. Se hai aperto la bacheca dalla Home, DidUP non mostra la colonna: per confermare apri la bacheca dal giornale di classe.
 
 <img src="docs/img/bacheca-pannello.png" alt="I passi di Apri file: menu Bacheca, Messaggi da leggere, primo file di ogni messaggio" width="760">
 
@@ -291,7 +296,7 @@ La riga di stato sotto l'interruttore indica l'ultimo controllo, quando ci sarà
 
 ## Versione e informazioni
 
-In cima alle **Impostazioni**, accanto al nome, c'è la **versione** installata (es. `v1.4.4`). Ti serve quando chiedi aiuto o devi controllare di avere l'ultima versione: confrontala con quella dell'[ultima release](https://github.com/madxit/argo_didup_booster/releases/latest). Il pulsante **GitHub** in alto a destra (e il link in fondo alla pagina) apre il progetto, dove trovi gli aggiornamenti e puoi segnalare un problema.
+In cima alle **Impostazioni**, accanto al nome, c'è la **versione** installata (es. `v1.4.6`). Ti serve quando chiedi aiuto o devi controllare di avere l'ultima versione: confrontala con quella dell'[ultima release](https://github.com/madxit/argo_didup_booster/releases/latest). Il pulsante **GitHub** in alto a destra (e il link in fondo alla pagina) apre il progetto, dove trovi gli aggiornamenti e puoi segnalare un problema.
 
 ## Aggiornare l'estensione
 
@@ -321,7 +326,9 @@ Con la disinstallazione Chrome cancella le impostazioni dell'estensione: se vuoi
 | Nella pagina del Ministero non viene scelto il provider | Controlla di aver scelto il **Provider SPID** nelle Impostazioni. Con *"Scelgo ogni volta"* l'elenco viene aperto e scegli tu. |
 | «Accesso automatico in pausa» | L'ultimo tentativo non è andato a buon fine: premi **Riprova** o l'icona. |
 | *Firma ora* dice che non trova la tua riga | Il passo in rosso elenca chi c'è nelle righe di quell'ora e cosa indica DidUP. Se l'ora è assegnata a un collega, è una supplenza o non è nel tuo orario, DidUP non mostra l'icona arancione e va firmata a mano. Se la riga è tua ma DidUP non lo indica, controlla **Cognome** e **Nome** nelle Impostazioni (come nella colonna *Docente*). Se non torna, [segnalalo](https://github.com/madxit/argo_didup_booster/issues) copiando il testo del passo in rosso. |
-| *Firma ora* ha scelto un'ora che non è in corso | Ti chiede sempre conferma: rispondi **Non firmare** se non è quella giusta. Controlla anche che l'ora del computer sia corretta. |
+| *Firma ora* ha scelto un'ora che non è in corso | Ti chiede sempre conferma: rispondi **Non firmare** se non è quella giusta. Controlla anche che l'ora del computer sia corretta. I passi dicono gli orari letti nel giornale di ogni classe e quelli stimati (ore senza orario nel giornale). Se non c'è nessun orario da cui partire, l'estensione sceglie in base al numero dell'ora e chiede sempre prima di firmare. |
+| *Firma ora* entra in più classi prima di firmare | La Home non mostra gli orari: l'estensione li legge nel giornale di ogni classe finché non trova la lezione in corso. Lo fa una volta al giorno per scheda; le volte successive entra subito nella classe giusta. |
+| *Firma ore di oggi* non trova la colonna di oggi | Apri tu il *Planning Settimanale* e controlla che mostri la settimana corrente; se il passo in rosso elenca giorni diversi da quelli che vedi, [segnalalo](https://github.com/madxit/argo_didup_booster/issues). |
 | «Il pulsante Appello è disattivato» | In DidUP l'appello si apre dopo aver firmato l'ora: usa prima **Firma ora**. |
 | Dopo circa un'ora Argo chiede di nuovo SPID o CIE | Controlla che in *Impostazioni → Scuola e accesso* sia attiva **Spunta «Ricordami»** e rifai l'accesso una volta: da lì in poi Argo rinnova l'accesso da solo. La riga di stato in *Impostazioni → Sessione* dice quando e perché la sessione è scaduta. |
 | Il registro si è ricaricato da solo | È il mantenimento della sessione: succede solo dopo 10 minuti senza usarlo e mai con una finestra di DidUP aperta. Puoi spegnerlo in *Impostazioni → Sessione*. |

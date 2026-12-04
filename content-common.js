@@ -4,7 +4,7 @@
 // =====================================================================
 
 // Deve coincidere con CHANNEL di page-bridge.js.
-var PAGE_BRIDGE_CHANNEL = 'v6';
+var PAGE_BRIDGE_CHANNEL = 'v8';   // deve essere uguale a CHANNEL di page-bridge.js (v8 dalla 1.4.6)
 
 // Chiama page-bridge.js (world MAIN) e attende la risposta.
 function callPageBridge(action, payload = {}, timeoutMs = 10000) {

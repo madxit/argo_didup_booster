@@ -17,6 +17,11 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const MOCK = fs.readFileSync(path.join(ROOT, 'mock', 'didup-mock.html'), 'utf8');
 // Schermata «Messaggi Bacheca» del DidUP vero, salvata e ridotta (senza i suoi script né dati reali)
 const BACHECA_VERA = fs.readFileSync(path.join(ROOT, 'mock', 'bacheca.html'), 'utf8');
+// Home, giornale di classe e planning settimanale del DidUP vero (4.55.0), ridotti e con dati inventati
+const PAGINE_VERE = { '/voti/bacheca-vera': BACHECA_VERA,
+  '/voti/home-vera': fs.readFileSync(path.join(ROOT, 'mock', 'home.html'), 'utf8'),
+  '/voti/giornale-vero': fs.readFileSync(path.join(ROOT, 'mock', 'giornale_di_classe.html'), 'utf8'),
+  '/voti/planning-vero': fs.readFileSync(path.join(ROOT, 'mock', 'planning_settimanale.html'), 'utf8') };
 const APP_SCRIPTS = ['page-bridge.js', 'mock-chrome.js', 'settings.js', 'content-common.js', 'azioni.js', 'toolbar.js', 'bacheca.js'];
 
 const server = http.createServer((req, res) => {
@@ -28,9 +33,9 @@ const server = http.createServer((req, res) => {
     res.writeHead(200, { 'content-type': types[path.extname(file)] || 'application/octet-stream' });
     return res.end(fs.readFileSync(file));
   }
-  if (url.pathname === '/voti/app' || url.pathname === '/voti/bacheca-vera') {
+  if (url.pathname === '/voti/app' || PAGINE_VERE[url.pathname]) {
     res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
-    const page = url.pathname === '/voti/app' ? MOCK : BACHECA_VERA;
+    const page = url.pathname === '/voti/app' ? MOCK : PAGINE_VERE[url.pathname];
     return res.end(page.replace('</body>', APP_SCRIPTS.map(f => `<script src="/ext/${f}"></script>`).join('') + '</body>'));
   }
   res.writeHead(404); res.end();
@@ -93,13 +98,22 @@ try {
   await navigate(`${BASE}/voti/app?n=0`, 300);
   await evaluate(`localStorage.setItem('__mockStore', ${JSON.stringify(JSON.stringify(STORE))})`);
 
+  // Ogni prova parte senza orari ricordati (sessionStorage resta tra una pagina e l'altra della stessa scheda);
+  // runAgain preme di nuovo il pulsante nella stessa pagina, con gli orari letti la volta prima.
   async function run(cfg, action, now, answers = [], docente = undefined) {
     await navigate(`${BASE}/voti/app?n=${++navCount}#${encodeURIComponent(JSON.stringify(cfg))}`, 900);
-    return evaluate(`window.__steps = []; window.__asked = [];
+    await evaluate(`sessionStorage.removeItem('argoBoosterOrari')`);
+    return runAgain(action, now, answers, docente);
+  }
+  async function runAgain(action, now, answers = [], docente = undefined) {
+    return evaluate(`window.__steps = []; window.__asked = []; const prima = JSON.parse(JSON.stringify(window.__didup));
       const answers = ${JSON.stringify(answers)};
       const ask = async (q, o) => { window.__asked.push({ q, yes: o.confirmLabel, no: o.cancelLabel }); return answers.length ? answers.shift() : true; };
       const r = await ArgoAzioni.esegui(${JSON.stringify(action)}, s => window.__steps.push(s), { now: new Date(${JSON.stringify('2026-11-05T' + now + ':00')}), ask, docente: ${JSON.stringify(docente || null)} });
-      return { r, log: window.__didup, steps: window.__steps.map(s => s.text), asked: window.__asked };`);
+      // nel log solo ciò che è successo in questa prova (i contatori della pagina vanno avanti)
+      const log = {};
+      for (const [k, v] of Object.entries(window.__didup)) log[k] = Array.isArray(v) ? v.slice(prima[k].length) : typeof v === 'number' ? v - prima[k] : v;
+      return { r, log, steps: window.__steps.map(s => s.text), asked: window.__asked };`);
   }
   const nowReal = new Date();
   const nowRealMin = nowReal.getHours() * 60 + nowReal.getMinutes();
@@ -135,6 +149,62 @@ try {
   check(p.who === '3A#1' && p.motivo === 'prossima', 'appello 07:30 → la prima della giornata', JSON.stringify(p));
   p = await evaluate(`return ArgoAzioni.parseRange('<div>Lezione</div><div>08:00 - 09:00</div>')`);
   check(p && p.inizio === 480 && p.fine === 540, 'orario letto da "08:00 - 09:00"');
+  p = await evaluate(`return ArgoAzioni.parseRange('<div>17:30-18:20</div>')`);
+  check(p && p.inizio === 1050 && p.fine === 1100, 'orario letto da "17:30-18:20" (come nel giornale di classe vero, senza spazi)', JSON.stringify(p));
+
+  // Orari non ancora noti (la Home non li mostra): in quale giornale entrare prima?
+  const I = (classe, numOra, stato) => ({ classe, numOra, stato, inizio: null, fine: null, noto: false });
+  const N = (classe, numOra, stato, ini, fin) => ({ classe, numOra, stato, inizio: ini, fine: fin, noto: true });
+  const plan = (mode, list, hh, mm, stime = {}) => evaluate(`const s = ArgoAzioni.pianifica(${JSON.stringify(mode)}, ${JSON.stringify(list)}, ${hh * 60 + mm},
+      new Map(Object.entries(${JSON.stringify(stime)}).map(([n, t]) => [Number(n), { inizio: t[0], fine: t[1] }])));
+    const w = l => l ? l.classe + '#' + l.numOra : null;
+    return { visita: w(s.visita), lezione: w(s.lezione), motivo: s.motivo || null, inCorso: w(s.inCorso), parziale: !!s.parziale };`);
+  p = await plan('firma', [I('3A', 1, 'da-firmare'), I('4B', 3, 'da-firmare'), I('5C', 5, 'da-firmare')], 10, 12);
+  check(p.visita === '3A#1', 'nessun orario noto: apre il giornale della prima ora', JSON.stringify(p));
+  p = await plan('firma', [N('3A', 1, 'da-firmare', 480, 540), I('4B', 3, 'da-firmare'), I('5C', 5, 'da-firmare')], 10, 12, { 3: [600, 660], 5: [720, 780] });
+  check(p.visita === '4B#3', 'orari di 3A noti: apre prima la classe la cui ora, con gli orari di 3A, sarebbe in corso (4B 3ª)', JSON.stringify(p));
+  p = await plan('firma', [N('3A', 1, 'da-firmare', 480, 540), I('4B', 3, 'da-firmare'), I('5C', 5, 'da-firmare')], 12, 20, { 3: [600, 660], 5: [720, 780] });
+  check(p.visita === '5C#5', '…alle 12:20 invece la 5C', JSON.stringify(p));
+  p = await plan('firma', [N('3A', 1, 'firmata', 480, 540), N('4B', 3, 'da-firmare', 600, 660), I('5C', 5, 'da-firmare')], 10, 12);
+  check(p.lezione === '4B#3' && p.motivo === 'in-corso' && !p.visita, 'una lezione con l\'orario della sua classe è in corso: è quella, senza aprire altri giornali', JSON.stringify(p));
+  p = await plan('firma', [N('4B', 3, 'firmata', 600, 660), I('5C', 5, 'da-firmare')], 10, 12);
+  check(!p.lezione && p.motivo === 'in-corso-gia-firmata' && p.inCorso === '4B#3' && p.parziale, 'lezione in corso già firmata (Home): da controllare, senza aprire le altre classi', JSON.stringify(p));
+  p = await plan('firma', [N('3A', 1, 'da-firmare', 480, 540), N('4B', 3, 'da-firmare', 900, 960), N('5C', 5, 'da-firmare', 720, 780)], 10, 12);
+  check(p.lezione === '5C#5' && p.motivo === 'prossima' && !p.visita, 'orari di tutte le classi letti: sceglie come prima (la prossima, 5C alle 12:00)', JSON.stringify(p));
+  p = await plan('firma', [N('3A', 1, 'da-firmare', 480, 540), N('4B', 3, 'da-firmare', 600, 660), N('5C', 5, 'da-firmare', null, null)], 10, 12);
+  check(p.lezione === '4B#3' && p.motivo === 'in-corso', 'una classe senza orari nel giornale: la lezione in corso di un\'altra classe si trova lo stesso', JSON.stringify(p));
+  p = await plan('firma', [N('3A', 1, 'da-firmare', 480, 540), N('4B', 3, 'da-firmare', 900, 960), N('5C', 5, 'da-firmare', null, null)], 10, 12);
+  check(p.lezione === '3A#1' && p.motivo === 'senza-orari', '…se invece nessuna è in corso, in base al numero dell\'ora (e prima di firmare chiederà)', JSON.stringify(p));
+
+  // Ore che il giornale non scrive (DidUP mostra l'orario solo per le ore configurate dalla scuola: spesso non dalla 7ª)
+  const stima = (n, propri, altri = {}) => evaluate(`const m = o => new Map(Object.entries(o).map(([k, v]) => [Number(k), { inizio: v[0], fine: v[1] }]));
+    const s = ArgoAzioni.stimaOrario(${n}, m(${JSON.stringify(propri)}), Object.entries(${JSON.stringify(altri)}).map(([c, o]) => [c, m(o)]));
+    const f = x => String(Math.floor(x / 60)).padStart(2, '0') + ':' + String(x % 60).padStart(2, '0');
+    return s ? f(s.inizio) + '-' + f(s.fine) + ' | ' + s.come : null;`);
+  const SEI = { 1: [480, 530], 2: [530, 580], 3: [580, 630], 4: [630, 680], 5: [680, 730], 6: [730, 780] };   // 08:00–13:00, ore da 50 minuti
+  p = await stima(7, SEI);
+  check(p === '13:00-13:50 | dopo la 6ª ora, che finisce alle 13:00, con ore da 50 minuti', 'stima: 7ª ora senza orario → dopo la 6ª, con la stessa durata', p);
+  p = await stima(8, SEI);
+  check(p === '13:50-14:40 | dopo la 6ª ora, che finisce alle 13:00, con ore da 50 minuti', 'stima: 8ª ora → due ore dopo la 6ª', p);
+  p = await stima(7, SEI, { '3A': { ...SEI, 7: [840, 900] } });
+  check(p === '14:00-15:00 | come la 7ª ora di 3A, che ha gli stessi orari', 'stima: una classe con gli stessi orari ha la 7ª ora scritta → quella (es. dopo la pausa pranzo)', p);
+  p = await stima(7, SEI, { '5C': { 1: [960, 1010], 7: [1260, 1310] } });
+  check(p === '13:00-13:50 | dopo la 6ª ora, che finisce alle 13:00, con ore da 50 minuti', 'stima: non usa la 7ª ora di una classe con orari diversi (corso serale)', p);
+  p = await stima(3, { 1: [480, 540], 2: [540, 600], 5: [720, 780] });
+  check(p === '10:00-11:00 | fra la 2ª ora, che finisce alle 10:00, e la 5ª, che inizia alle 12:00', 'stima: ora mancante fra due ore note', p);
+  p = await stima(1, { 2: [540, 600] });
+  check(p === '08:00-09:00 | prima della 2ª ora, che inizia alle 09:00, con ore da 60 minuti', 'stima: ora prima della prima ora nota', p);
+  p = await stima(7, {}, { '3A': { 7: [840, 900] } });
+  check(p === '14:00-15:00 | come la 7ª ora di 3A', 'stima: giornale senza nessun orario → la stessa ora di un\'altra classe', p);
+  p = await stima(7, {});
+  check(p === null, 'stima: nessun orario da nessuna parte → nessuna stima (chiederà prima di firmare)', String(p));
+  const S = (classe, numOra, stato, ini, fin) => ({ ...N(classe, numOra, stato, ini, fin), stimato: true });
+  p = await plan('firma', [S('4B', 7, 'da-firmare', 780, 830), I('5C', 3, 'da-firmare')], 13, 10);
+  check(p.visita === '5C#3', 'orario solo stimato «in corso»: prima legge il giornale delle classi ancora da aprire', JSON.stringify(p));
+  p = await plan('firma', [S('4B', 7, 'da-firmare', 780, 830), N('5C', 3, 'da-firmare', 580, 630)], 13, 10);
+  check(p.lezione === '4B#7' && p.motivo === 'in-corso', '…letti tutti i giornali, la lezione in corso secondo la stima è quella', JSON.stringify(p));
+  p = await pick('firma', [S('4B', 7, 'da-firmare', 780, 840), N('5C', 7, 'da-firmare', 790, 840)], 13, 15);
+  check(p.who === '5C#7' && p.motivo === 'in-corso', 'due lezioni «in corso»: vale quella con l\'orario scritto nel giornale, non quella stimata', JSON.stringify(p));
 
   // ------------------------------------------------------------------
   console.log('\n[Firma ora]');
@@ -171,8 +241,9 @@ try {
 
   res = await run({ timesInDashboard: false }, 'firma', '10:12');
   check(res.r.ok && res.log.opened.join() === '3A#1,4B#3' && res.log.homeClicks === 2 && res.log.signClicks.join() === '4B#3',
-    'orari non nella Home: li legge dal registro di 3A, poi torna alla Home e firma 4B', JSON.stringify(res.log.opened) + ' · ' + stepsText(res));
-  check(res.steps.some(s => /Orari letti dal registro di 3A: 1ª 08:00–09:00, 2ª 09:00–10:00, 3ª 10:00–11:00/.test(s)), 'mostra gli orari letti dalla pagina', stepsText(res));
+    'orari non nella Home: li legge nel giornale di 3A, poi apre 4B (la 3ª ora è, a giudicare da 3A, quella in corso) e la firma', JSON.stringify(res.log.opened) + ' · ' + stepsText(res));
+  check(res.steps.some(s => /Orari di 3A letti dal giornale di classe: 1ª 08:00–09:00, 2ª 09:00–10:00, 3ª 10:00–11:00/.test(s)) &&
+    res.steps.some(s => /Orari di 4B letti dal giornale di classe/.test(s)), 'mostra gli orari letti nel giornale di ogni classe', stepsText(res));
 
   res = await run({ timesInDashboard: false, timesInRegistro: false }, 'firma', '10:12');
   check(res.asked.length === 1 && /orario non indicato/.test(res.asked[0].q) && /non so se è in corso/.test(res.asked[0].q),
@@ -185,6 +256,61 @@ try {
     'tutto già firmato: controlla nel registro che la firma dell\'ora in corso sia tua, non clicca nulla', res.r.summary + ' · ' + res.log.opened);
   res = await run({ signed: ['3A#1', '3A#2', '4B#3', '5C#5'] }, 'firma', '14:00');
   check(res.r.ok && res.log.signClicks.length === 0 && res.log.opened.length === 0 && /Tutte le tue lezioni di oggi risultano già firmate/.test(res.r.summary), 'tutto firmato e nessuna lezione in corso: lo dice senza aprire registri', res.r.summary);
+
+  // ------------------------------------------------------------------
+  // DidUP 4.55 (2026): la Home e il planning non hanno gli orari; ci sono solo nel giornale di classe,
+  // e ogni classe può avere i suoi (corso serale, ingressi scaglionati).
+  console.log('\n[Firma ora: orari dal giornale di ogni classe (la Home non li ha)]');
+  const SERALE = { timesInDashboard: false, orari: { '4B': { 1: '14:00-15:00', 2: '15:00-16:00', 3: '16:00-17:00', 4: '17:00-18:00', 5: '18:00-19:00' } } };
+  res = await run(SERALE, 'firma', '16:10');
+  check(res.r.ok && res.log.signClicks.join() === '4B#3' && res.asked.length === 0 && res.log.unsignAttempts === 0 && /Firmata la 3ª ora · 4B · TPSIT \(16:00–17:00\)/.test(res.r.summary),
+    '4B ha un orario suo (3ª ora 16:00–17:00): alle 16:10 firma la 4B senza domande', stepsText(res) + ' = ' + (res.r.summary || res.r.error));
+  check(res.log.opened.join() === '3A#1,5C#5,4B#3', '…dopo aver letto gli orari nel giornale di 3A e di 5C (prima la classe più vicina all\'ora attuale)', JSON.stringify(res.log.opened));
+  check(res.steps.some(s => /Orari di 4B letti dal giornale di classe: 1ª 14:00–15:00, 2ª 15:00–16:00, 3ª 16:00–17:00/.test(s)) &&
+    res.steps.some(s => /Ora attuale 16:10 → lezione in corso: 3ª ora · 4B · TPSIT \(16:00–17:00\) \[orario dal giornale di 4B\]/.test(s)) &&
+    res.steps.some(s => /Controllo dell'orario nel giornale di 4B: 3ª ora \(16:00–17:00\); adesso sono le 16:10 → in corso la 3ª ora/.test(s)),
+    'i passi dicono quali orari ha letto e in quale giornale ha controllato l\'orario prima di firmare', stepsText(res));
+  // Stessa scheda, di nuovo il pulsante: gli orari letti oggi bastano per entrare subito nella classe giusta
+  res = await runAgain('firma', '16:20');
+  check(res.r.ok && res.log.opened.join() === '4B#3' && res.log.signClicks.length === 0 && /già firmata da te/.test(res.r.summary) && res.steps.some(s => /Orari già letti oggi nel giornale di classe: 3A, 4B, 5C/.test(s)),
+    'seconda volta nella stessa scheda: usa gli orari già letti oggi ed entra solo nella 4B', stepsText(res) + ' = ' + (res.r.summary || res.r.error));
+  // Gli orari di un'altra classe ingannano: con quelli di 3A la 3ª ora sarebbe in corso, ma la 4B la fa alle 14:00
+  res = await run({ timesInDashboard: false, orari: { '4B': { 3: '14:00-15:00' }, '5C': { 5: '10:00-11:00' } } }, 'firma', '10:12');
+  check(res.r.ok && res.log.signClicks.join() === '5C#5' && res.asked.length === 0 && res.log.opened.join() === '3A#1,4B#3,5C#5',
+    'classi con orari diversi: non firma la 4B (3ª ora alle 14:00 nel suo giornale) ma la 5C, che è in corso', JSON.stringify(res.log.opened) + ' · ' + stepsText(res));
+  // Orario ricordato diverso da quello del giornale (cambiato in giornata): decide il giornale aperto
+  await navigate(`${BASE}/voti/app?n=${++navCount}#${encodeURIComponent(JSON.stringify({ timesInDashboard: false, orari: { '4B': { 3: '18:00-19:00' } } }))}`, 900);
+  await evaluate(`sessionStorage.setItem('argoBoosterOrari', JSON.stringify({ giorno: '2026-11-05', classi: { '4B': { 3: [960, 1020] } } }))`);
+  res = await runAgain('firma', '16:10', [false]);
+  check(res.r.ok && res.r.cancelled && res.log.signClicks.length === 0 && res.log.opened[0] === '4B#3' && res.log.opened.at(-1) === '4B#3' && res.log.opened.length === 4 &&
+    res.steps.some(s => /Gli orari di 4B letti dal giornale di classe sono cambiati/.test(s)) && res.steps.some(s => /scelgo di nuovo la lezione/.test(s)) &&
+    res.asked.length === 1 && /3ª ora \(18:00–19:00\) · 4B · TPSIT non è in corso/.test(res.asked[0].q),
+    'orario ricordato 16:00 ma nel giornale ora è 18:00: rifà la scelta con gli orari nuovi; la 4B non è in corso → chiede, e con il no non firma', stepsText(res) + ' ' + JSON.stringify(res.asked));
+  // Lo stesso con la lezione che la Home dà per firmata: non la chiama più «in corso»
+  await navigate(`${BASE}/voti/app?n=${++navCount}#${encodeURIComponent(JSON.stringify({ timesInDashboard: false, signed: ['4B#3'], orari: { '4B': { 3: '18:00-19:00' } } }))}`, 900);
+  await evaluate(`sessionStorage.setItem('argoBoosterOrari', JSON.stringify({ giorno: '2026-11-05', classi: { '4B': { 3: [960, 1020] } } }))`);
+  res = await runAgain('firma', '16:10', [false]);
+  check(res.steps.some(s => /scelgo di nuovo la lezione/.test(s)) && !/in corso \(3ª ora · 4B/.test(res.r.summary || '') && res.log.signClicks.length === 0 && res.log.unsignAttempts === 0,
+    '…anche quando la Home dava per firmata l\'ora «in corso» secondo gli orari vecchi', stepsText(res) + ' = ' + (res.r.summary || res.r.error));
+  // 7ª ora: nel giornale non c'è l'orario (DidUP lo scrive solo per le ore configurate dalla scuola)
+  const SETTIMA = { timesInDashboard: false, numOre: 8, signed: ['3A#1'],
+    classi: [{ classe: '3A', lezioni: [{ numOra: 1, materia: 'INFORMATICA' }, { numOra: 2, materia: 'INFORMATICA' }] }, { classe: '4B', lezioni: [{ numOra: 7, materia: 'TPSIT' }] }] };
+  res = await run(SETTIMA, 'firma', '14:20');
+  check(res.r.ok && res.log.signClicks.join() === '4B#7' && res.asked.length === 0 && /Firmata la 7ª ora · 4B · TPSIT \(14:00–15:00, orario stimato\)/.test(res.r.summary),
+    'la 7ª ora non ha l\'orario nel giornale: lo stima (dopo la 5ª, ore da 60 minuti) e alle 14:20 la firma senza domande', stepsText(res) + ' = ' + (res.r.summary || res.r.error));
+  check(res.steps.some(s => /Ora attuale 14:20 → lezione in corso: 7ª ora · 4B · TPSIT \(14:00–15:00, stimato\) \[orario stimato: il giornale di 4B non lo scrive; dopo la 5ª ora, che finisce alle 13:00, con ore da 60 minuti\]/.test(s)) &&
+    res.steps.some(s => /Controllo dell'orario nel giornale di 4B: 7ª ora \(il giornale non scrive l'orario; stimato 14:00–15:00: dopo la 5ª ora/.test(s) && /→ in corso la 7ª ora \(secondo la stima\)/.test(s)),
+    '…e i passi dicono che l\'orario è stimato e come', stepsText(res));
+  check(!res.log.signClicks.includes('3A#2'), '…non firma invece la 2ª ora di 3A (la prima da firmare, ma passata)', res.log.signClicks.join());
+  res = await run(SETTIMA, 'firma', '16:30', [false]);
+  check(res.r.cancelled && res.log.signClicks.length === 0 && res.asked.length === 1 && /7ª ora \(il giornale non scrive l'orario; stimato 14:00–15:00/.test(res.asked[0].q) && /non è in corso: adesso sono le 16:30/.test(res.asked[0].q),
+    'secondo la stima la 7ª ora è finita: chiede prima di firmarla (e con il no non firma)', JSON.stringify(res.asked));
+  res = await run({ ...SETTIMA, orari: { '3A': { 6: '13:00-13:50', 7: '13:50-14:40' } } }, 'firma', '13:55');
+  check(res.r.ok && res.log.signClicks.join() === '4B#7' && res.asked.length === 0 && /\(13:50–14:40, orario stimato\)/.test(res.r.summary) &&
+    res.steps.some(s => /come la 7ª ora di 3A, che ha gli stessi orari/.test(s)),
+    'se un\'altra classe con gli stessi orari ha la 7ª ora scritta (13:50–14:40), usa quella: alle 13:55 firma senza domande', stepsText(res) + ' = ' + (res.r.summary || res.r.error));
+  res = await run({ timesInDashboard: false }, 'appello', '10:12');
+  check(!res.r.ok && res.log.opened.join() === '3A#1,4B#3' && /disattivato per la 3ª ora di 4B/.test(res.r.error), 'Appello senza orari nella Home: legge gli orari nei giornali e sceglie la 4B (in corso)', JSON.stringify(res.log.opened) + ' ' + (res.r.error || ''));
 
   console.log('\n[Classe articolata / compresenza: più docenti nella stessa ora]');
   const ART = { articolata: { '4B': { 3: { docente: 'BIANCHI ANNA', materia: 'LABORATORIO', firmata: true } } } };
@@ -263,26 +389,47 @@ try {
   check(p.join() === 'true/nome,false/nome,true/icona,false/icona', 'di chi è la riga: prima ciò che indica DidUP (icona), cognome e nome solo quando DidUP non dice nulla', p.join());
 
   // ------------------------------------------------------------------
-  console.log('\n[Firma ore di oggi]');
+  console.log('\n[Firma ore di oggi: dal planning settimanale]');
   res = await run({}, 'firma-oggi', '10:12');
-  check(res.r.ok && res.log.signClicks.join() === '3A#1,3A#2,4B#3,5C#5' && res.asked.length === 1 && /3A 1ª, 2ª · 4B 3ª · 5C 5ª/.test(res.asked[0].q) &&
-    res.asked[0].yes === 'Firma 4 ore' && res.log.unsignAttempts === 0 && res.log.otherClicks === 0 && /Firmate le 4 ore di oggi: 3A 1ª, 2ª · 4B 3ª · 5C 5ª/.test(res.r.summary),
-    'firma tutte le ore di oggi, una classe alla volta, dopo una sola conferma con l\'elenco', stepsText(res) + ' = ' + (res.r.summary || res.r.error));
-  check(res.log.opened.join() === '3A#1,4B#3,5C#5' && res.log.homeClicks === 4, '…entrando una volta in ogni classe e tornando alla Home tra una classe e l\'altra', JSON.stringify(res.log));
+  check(res.r.ok && res.log.planningSignClicks.join() === '3A#1,3A#2,4B#3,5C#5' && res.asked.length === 1 && /3A 1ª, 2ª · 4B 3ª · 5C 5ª/.test(res.asked[0].q) &&
+    res.asked[0].yes === 'Firma 4 ore' && /Firmate le 4 ore di oggi: 3A 1ª, 2ª · 4B 3ª · 5C 5ª/.test(res.r.summary),
+    'firma le ore di oggi dal planning, una alla volta, dopo una sola conferma con l\'elenco', stepsText(res) + ' = ' + (res.r.summary || res.r.error));
+  check(res.log.planningMenuClicks === 4 && res.log.registroGroupToggles === 1 && res.log.homeClicks === 1 && res.log.signClicks.length === 0,
+    '…aprendo il planning dal menu (Registro → Planning Settimanale, gruppo aperto una volta) prima di ogni ora; nel giornale nessun altro clic', JSON.stringify(res.log));
+  check(res.log.unsignAttempts === 0 && res.log.planningUnsign === 0 && res.log.planningAltriGiorni === 0 && res.log.planningLiberaClicks === 0 && res.log.otherClicks === 0,
+    '…mai un\'icona già firmata, mai un altro giorno (ieri c\'è un\'ora non firmata), mai le ore libere', JSON.stringify(res.log));
+  check(res.steps.some(s => /Planning settimanale, colonna di oggi «Gio 05\/11\/2026»: 3A 1ª, 3A 2ª, 4B 3ª, 5C 5ª/.test(s)) &&
+    res.steps.some(s => /Cliccata nel planning l'icona arancione «da firmare» della 3ª ora · 4B · TPSIT/.test(s)) &&
+    res.steps.some(s => /3ª ora firmata: nel giornale di 4B la tua riga risulta firmata \(ROSSI MARIO\)/.test(s)),
+    'i passi dicono la colonna di oggi, ogni clic nel planning e il controllo nel giornale di classe', stepsText(res));
   check(/torno alla Home/.test(stepsText(res)) && await evaluate(`return !!document.querySelector('.dashboard-card') && [...document.querySelectorAll('.dashboard-card')].some(c => c.getBoundingClientRect().height > 0)`),
     '«Firma ore di oggi»: finito, torna alla Home di DidUP (1.4.0)', stepsText(res));
   await shot('22-firma-ore-di-oggi');
-  res = await run({ signed: ['3A#1', '4B#3'] }, 'firma-oggi', '10:12');
-  check(res.r.ok && res.log.signClicks.join() === '3A#2,5C#5' && res.asked[0].yes === 'Firma 2 ore' && res.log.unsignAttempts === 0, 'salta le ore già firmate (mai un clic su un\'ora firmata)', stepsText(res));
+  res = await run({ registroMenuAperto: true, signed: ['3A#1', '4B#3'] }, 'firma-oggi', '10:12');
+  check(res.r.ok && res.log.planningSignClicks.join() === '3A#2,5C#5' && res.asked[0].yes === 'Firma 2 ore' && res.log.unsignAttempts === 0 && res.log.registroGroupToggles === 0,
+    'salta le ore già firmate (mai un clic su un\'icona verde); gruppo «Registro» già aperto: nessun clic sul gruppo', stepsText(res));
   res = await run({}, 'firma-oggi', '10:12', [false]);
-  check(res.r.ok && res.r.cancelled && res.log.signClicks.length === 0 && res.log.opened.length === 0, '«Non firmare» alla conferma: non entra in nessun registro e non firma nulla', res.r.summary);
+  check(res.r.ok && res.r.cancelled && res.log.planningSignClicks.length === 0 && res.log.opened.length === 0, '«Non firmare» alla conferma: nessun clic nel planning', res.r.summary);
   res = await run({ signed: ['3A#1', '3A#2', '4B#3', '5C#5'] }, 'firma-oggi', '10:12');
-  check(res.r.ok && res.asked.length === 0 && res.log.signClicks.length === 0 && /già firmate/.test(res.r.summary), 'tutte già firmate: nessuna domanda e nessun clic', res.r.summary);
+  check(res.r.ok && res.asked.length === 0 && res.log.planningSignClicks.length === 0 && res.log.unsignAttempts === 0 && /già firmate/.test(res.r.summary), 'tutte già firmate: nessuna domanda e nessun clic', res.r.summary);
+  res = await run({ classi: [{ classe: '3A', lezioni: [] }] }, 'firma-oggi', '10:12');
+  check(res.r.ok && res.asked.length === 0 && /oggi \(Gio 05\/11\/2026\) non hai lezioni/.test(res.r.summary) && res.log.planningAltriGiorni === 0, 'nessuna lezione oggi nel planning: lo dice, non tocca gli altri giorni', res.r.summary);
   res = await run({ ...ART, righeAltrui: ['4B#3'] }, 'firma-oggi', '10:12');
-  check(!res.r.ok && res.log.signClicks.join() === '3A#1,3A#2,5C#5' && res.log.otherClicks === 0 && /Firmate 3 ore su 4 \(3A 1ª, 2ª · 5C 5ª\)/.test(res.r.error) && /4B 3ª ora: non trovo la tua riga/.test(res.r.error),
-    'un\'ora assegnata a un collega: firma le altre, non clicca quella e alla fine dice quale resta da firmare a mano', res.r.error);
+  check(!res.r.ok && res.log.planningSignClicks.join() === '3A#1,3A#2,5C#5' && res.log.planningOpenOnly.join() === '4B#3' && res.log.signClicks.length === 0 && res.log.otherClicks === 0 &&
+    /Firmate 3 ore su 4 \(3A 1ª, 2ª · 5C 5ª\)/.test(res.r.error) && /4B 3ª ora: non trovo la tua riga/.test(res.r.error) && /VERDI LUISA/.test(res.r.error),
+    'un\'ora che nel giornale è di un collega: DidUP apre solo il giornale, l\'estensione non clicca nulla e alla fine dice quale resta da firmare a mano', res.r.error);
   res = await run({ ...ART }, 'firma-oggi', '10:12');
-  check(res.r.ok && res.log.signClicks.join() === '3A#1,3A#2,4B#3,5C#5' && res.log.otherClicks === 0, 'classe articolata: firma solo le tue righe', stepsText(res));
+  check(res.r.ok && res.log.planningSignClicks.join() === '3A#1,3A#2,4B#3,5C#5' && res.log.otherClicks === 0 && res.log.signClicks.length === 0,
+    'classe articolata: il planning firma la tua lezione, il giornale conferma la tua riga (non quella della collega)', stepsText(res));
+  res = await run({ fuoriOrario: ['3A#2'] }, 'firma-oggi', '10:12');
+  check(res.r.ok && res.log.planningSignClicks.join() === '3A#1,4B#3,5C#5' && res.log.planningOpenOnly.join() === '3A#2' && res.log.signClicks.join() === '3A#2' &&
+    res.steps.some(s => /DidUP ha aperto il giornale di 3A senza firmare la 2ª ora/.test(s)) && res.log.unsignAttempts === 0,
+    'lezione fuori orario (DidUP dal planning apre solo il giornale): la firma dal giornale, sulla tua riga', stepsText(res));
+  res = await run({ planningMenuBroken: true }, 'firma-oggi', '10:12');
+  check(res.r.ok && res.log.apiPlanning === 4 && res.log.planningSignClicks.length === 4 && res.steps.some(s => /aperto con il comando interno di DidUP/.test(s)),
+    'clic sul menu senza effetto: planning aperto con il comando interno di DidUP, segnalato', stepsText(res));
+  res = await run({ start: 'editing' }, 'firma-oggi', '10:12');
+  check(!res.r.ok && res.log.planningMenuClicks === 0 && res.log.homeClicks === 0 && /Stai modificando una lezione/.test(res.r.error), '«Firma ore di oggi» con una lezione in modifica: nessun clic sul menu', res.r.error);
 
   res = await run({ start: 'editing' }, 'firma', '10:12');
   check(!res.r.ok && res.log.homeClicks === 0 && /Stai modificando una lezione/.test(res.r.error), 'lezione in modifica: non clicca «Home» e spiega perché', res.r.error);
@@ -331,7 +478,9 @@ try {
 
   // ------------------------------------------------------------------
   console.log('\n[Pulsanti nella barra di DidUP]');
-  const oneLesson = slot => `${BASE}/voti/app?n=${++navCount}#${encodeURIComponent(JSON.stringify({ classi: [{ classe: '3A', lezioni: [{ numOra: 2, materia: 'INFORMATICA' }] }], times: { 2: slot } }))}`;
+  // qui l'ora è quella vera del computer: il planning finto mostra la settimana di oggi
+  const adesso = new Date(), oggiVero = `${adesso.getFullYear()}-${String(adesso.getMonth() + 1).padStart(2, '0')}-${String(adesso.getDate()).padStart(2, '0')}`;
+  const oneLesson = slot => `${BASE}/voti/app?n=${++navCount}#${encodeURIComponent(JSON.stringify({ classi: [{ classe: '3A', lezioni: [{ numOra: 2, materia: 'INFORMATICA' }] }], times: { 2: slot }, oggi: oggiVero, planningAltri: [] }))}`;
   const tb = js => evaluate(`const host = document.querySelector('[data-argo-assistant="toolbar"]'); const root = host && host.shadowRoot;
     const run = document.querySelector('[data-argo-assistant="run"]'); const pr = run && run.shadowRoot; ${js}`);
   await navigate(oneLesson(slotNow), 1200);
@@ -390,13 +539,19 @@ try {
   t = await tb(`const b = root.querySelector('[data-action=firma]'); return { n: root.querySelectorAll('button.b').length, label: b.getAttribute('aria-label'), tip: b.querySelector('.tip').textContent };`);
   check(t.n === 3 && t.label === 'Firma ore di oggi (Argo DidUP Booster)' && /tutte le tue lezioni di oggi/.test(t.tip), 'modalità «Firma ore di oggi»: il pulsante cambia scritta appena cambiata l\'impostazione', JSON.stringify(t));
   await tb(`root.querySelector('[data-action=firma]').click();`);
-  await sleep(1500);
-  t = await tb(`return { title: pr.querySelector('.title').textContent, q: pr.querySelector('.askbox').hidden ? null : pr.querySelector('.q').textContent, yes: pr.querySelector('.yes').textContent };`);
-  check(t.title === 'Firma ore di oggi' && /3A 2ª/.test(t.q || '') && t.yes === 'Firma', '…e avvia «Firma ore di oggi»: il pannello chiede conferma con l\'elenco delle ore', JSON.stringify(t));
-  await tb(`pr.querySelector('.yes').click();`);
-  for (let i = 0; i < 40; i++) { await sleep(300); if (await tb(`return !pr.querySelector('.result').hidden`)) break; }
-  t = await tb(`return { res: pr.querySelector('.result').textContent, log: window.__didup.signClicks.join() };`);
-  check(/Firmata l'ora di oggi: 3A 2ª/.test(t.res) && t.log === '3A#2', '…e dopo il «sì» firma', JSON.stringify(t));
+  for (let i = 0; i < 40; i++) { await sleep(300); if (await tb(`return !!pr && (!pr.querySelector('.askbox').hidden || !pr.querySelector('.result').hidden)`)) break; }   // prima apre il planning
+  t = await tb(`return { title: pr.querySelector('.title').textContent, q: pr.querySelector('.askbox').hidden ? null : pr.querySelector('.q').textContent, yes: pr.querySelector('.yes').textContent,
+    res: pr.querySelector('.result').hidden ? null : pr.querySelector('.result').textContent };`);
+  if (adesso.getDay() === 0) {
+    // di domenica il planning non ha la colonna di oggi
+    check(t.title === 'Firma ore di oggi' && !t.q && /Oggi è domenica/.test(t.res || ''), '…e avvia «Firma ore di oggi» (oggi è domenica: niente da firmare, lo dice)', JSON.stringify(t));
+  } else {
+    check(t.title === 'Firma ore di oggi' && /3A 2ª/.test(t.q || '') && t.yes === 'Firma', '…e avvia «Firma ore di oggi»: il pannello chiede conferma con l\'elenco delle ore', JSON.stringify(t));
+    await tb(`pr.querySelector('.yes').click();`);
+    for (let i = 0; i < 40; i++) { await sleep(300); if (await tb(`return !pr.querySelector('.result').hidden`)) break; }
+    t = await tb(`return { res: pr.querySelector('.result').textContent, log: window.__didup.planningSignClicks.join() };`);
+    check(/Firmata l'ora di oggi: 3A 2ª/.test(t.res) && t.log === '3A#2', '…e dopo il «sì» firma dal planning settimanale', JSON.stringify(t));
+  }
   await tb(`pr.querySelector('.x').click();`);
   await evaluate(`await chrome.storage.local.set({ firmaMode: 'ora' }); await new Promise(r => setTimeout(r, 900));`);
   t = await tb(`return root.querySelector('[data-action=firma]').getAttribute('aria-label')`);
@@ -628,6 +783,72 @@ try {
   await evaluate(`document.querySelector('[data-argo-assistant="guide"]')?.shadowRoot.querySelector('.next').click(); await chrome.storage.local.set({ guidaBacheca: false });`);
 
   // ------------------------------------------------------------------
+  // Bacheca della classe («Messaggi bacheca da leggere in classe»): è la stessa schermata di DidUP, aperta dal
+  // pulsante del giornale di classe (o della Home), con la colonna «LETTURA IN CLASSE» al posto di «PRESA VISIONE».
+  console.log('\n[Bacheca della classe: «Apri file» apre i file lì (mai la lettura in classe)]');
+  await openDidup({ start: 'bacheca-classe' });
+  let rc = await runBacheca(true);
+  check(rc.out.steps.some(t => /Sei nella bacheca della classe/.test(t)) && rc.log.bachecaMenuClicks === 0 && rc.log.bachecaGroupToggles === 0 &&
+    rc.log.apiBacheca === 0 && rc.log.homeMessaggiClicks === 0 && rc.log.bachecaClasseBack === 0 && rc.log.bachecaBack === 0,
+    'nella bacheca della classe resta lì: nessun clic sul menu «Bacheca», niente Messaggi Bacheca della scuola, nessun «Indietro» che esce', JSON.stringify({ log: rc.log, steps: rc.out.steps.slice(0, 3) }));
+  check(rc.asked && /2 messaggi/.test(rc.asked.q) && /Variazione orario di domani/.test(rc.asked.q) && /Open day della scuola/.test(rc.asked.q) && !/Assemblea|senza allegati/.test(rc.asked.q) &&
+    /lettura in classe NON la confermo io/.test(rc.asked.q), 'chiede conferma con i soli messaggi da leggere in classe non confermati e con file', JSON.stringify(rc.asked));
+  check(rc.log.bachecaFileClicks.join() === 'cls0,cls3' && rc.log.allegatoClicks.join() === 'cls0:variazione.pdf,cls3:open_day.pdf' &&
+    rc.opened.join() === 'https://files.example.test/variazione.pdf,https://files.example.test/open_day.pdf' && rc.log.allegatiBack === 2,
+    'apre il primo file di ogni messaggio (nuove schede) e torna ogni volta all\'elenco', JSON.stringify(rc.log));
+  check(rc.log.letturaClasseClicks === 0 && rc.log.presaVisioneClicks === 0, 'la lettura in classe NON viene mai confermata dall\'estensione');
+  check(/LETTURA IN CLASSE/.test(rc.out.result) && /non lo fa mai/.test(rc.out.result) && /done/.test(rc.out.cls) &&
+    await evaluate(`return !!document.querySelector('.lista:not(.x-hidden-display)') && window.__didup.bachecaClasseOpened === 1 && window.open.toString().includes('[native code]')`),
+    'esito: la lettura la conferma l\'utente; alla fine si è ancora nella bacheca della classe', rc.out.result);
+  await shot('43-bacheca-classe');
+  await openDidup({ start: 'bacheca-classe', bachecaClasseDaHome: true });
+  rc = await runBacheca(true);
+  check(rc.log.bachecaFileClicks.join() === 'cls0,cls3' && rc.log.letturaClasseClicks === 0 && rc.log.bachecaMenuClicks === 0 &&
+    /giornale di classe/.test(rc.out.result) && /Messaggi da leggere in classe/.test(rc.out.result),
+    'aperta dalla Home (DidUP nasconde la colonna «LETTURA IN CLASSE»): apre gli stessi file e dice che la conferma si fa dal giornale di classe', rc.out.result);
+
+  // ------------------------------------------------------------------
+  // Home, giornale di classe e planning settimanale del DidUP VERO (4.55.0), salvati dal registro il
+  // 4/12/2026, ridotti e con dati inventati (tests/mock/*.html): markup, classi e attributi com'erano,
+  // senza gli script di DidUP. Qui si prova la lettura delle pagine (le azioni complete girano sul DidUP finto).
+  console.log('\n[Pagine vere ridotte: Home, giornale di classe, planning settimanale]');
+  await navigate(`${BASE}/voti/home-vera?n=${++navCount}`, 900);
+  p = await evaluate(`const cards = [...document.querySelectorAll('.dashboard-card')].filter(c => /Classe /.test(c.textContent));
+    const m = ArgoAzioni.findPlanningMenuItem();
+    return { lez: ArgoAzioni.readDashboardLessons(cards).map(l => l.classe + '#' + l.numOra + ':' + l.stato + ':' + l.materia), cards: cards.length,
+      home: (ArgoAzioni.findHomeMenuItem() || {}).textContent, voce: m && m.voce.dataset.recordid, gruppo: m && m.gruppo && m.gruppo.dataset.recordid };`);
+  check(p.cards === 3 && p.lez.join() === '3A#1:firmata:INFORMATICA,3A#2:da-firmare:INFORMATICA,4B#4:da-firmare:TPSIT,3A#5:da-firmare:INFORMATICA',
+    'Home vera: lezioni di oggi con classe, numero dell\'ora, stato della firma e materia (anche una classe senza lezioni oggi); nessun orario', JSON.stringify(p));
+  check(p.home === 'Home' && p.voce === '7' && p.gruppo === '10', 'Home vera: nel menu riconosce «Home» e «Registro → Planning Settimanale» (data-recordid 10 → 7)', JSON.stringify(p));
+
+  await navigate(`${BASE}/voti/giornale-vero?n=${++navCount}`, 900);
+  p = await evaluate(`const righe = ArgoAzioni.assegnaRighe(ArgoAzioni.readRegistroRows(), null, null);
+    const f = m => m == null ? '' : String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+    return righe.map(r => [r.numOra, r.stato, r.tempo ? f(r.tempo.inizio) + '-' + f(r.tempo.fine) : '-', r.docente || '-', r.mia ? 'tua' : 'no'].join('/'));`);
+  check(p.join(' | ') === ['1/altro/08:00-08:50/-/no', '2/firmata/08:50-09:40/Bianchi Anna/no', '2/firmata/08:50-09:40/Rossi Mario/tua', '2/altro/08:50-09:40/Verdi Luisa/no',
+    '3/firmata/09:40-10:30/Bianchi Anna/no', '3/da-firmare/09:40-10:30/Rossi Mario/tua', '4/altro/10:30-11:20/Verdi Paolo/no', '5/altro/11:20-12:10/-/no', '6/altro/12:10-13:00/-/no',
+    '7/altro/-/-/no', '8/altro/-/-/no'].join(' | '),
+    'giornale vero: per ogni riga ora, stato, ORARIO («08:50-09:40», scritto sotto l\'icona), docente e se è tua; ignorata l\'icona della barra; 7ª e 8ª senza orario', p.join(' | '));
+
+  await navigate(`${BASE}/voti/planning-vero?n=${++navCount}`, 900);
+  p = await evaluate(`const pl = ArgoAzioni.leggiPlanning(new Date(2026, 11, 4, 9, 0));
+    const m = ArgoAzioni.findPlanningMenuItem();
+    const due = pl.ore.find(o => o.numOra === 2);
+    const td = due.icon.closest('td');
+    return { oggi: pl.oggi && pl.oggi.testo, giorni: pl.giorni.map(g => g.data).join(), ore: pl.ore.map(o => o.numOra + ':' + o.stato + ':' + o.lezioni.map(l => l.classe + ' ' + l.materia).join('+')),
+      icona: due.icon.className, sfondo: td.style.backgroundColor, colonna: td.dataset.columnid === pl.oggi.id, vista: due.icon.getBoundingClientRect().width > 0,
+      voce: m && m.voce.id, gruppo: m && m.gruppo && m.gruppo.id,
+      ieri: ArgoAzioni.leggiPlanning(new Date(2026, 11, 3, 9, 0)).ore.filter(o => o.stato !== 'libera').map(o => o.numOra + ':' + o.stato).join(),
+      domenica: ArgoAzioni.leggiPlanning(new Date(2026, 11, 6, 9, 0)).oggi };`);
+  check(p.oggi === 'Ven 04/12/2026' && p.giorni === '2026-11-30,2026-12-01,2026-12-02,2026-12-03,2026-12-04,2026-12-05' &&
+    p.ore.join() === '1:firmata:3A INFORMATICA,2:da-firmare:3A INFORMATICA,3:libera:,4:da-firmare:4B TPSIT,5:da-firmare:3A INFORMATICA+3B INFORMATICA,6:libera:,7:libera:,8:libera:',
+    'planning vero: colonna di oggi dalla data dell\'intestazione e, per ogni ora, stato della firma, materia e classi (anche due classi nella stessa ora)', JSON.stringify(p));
+  check(p.icona === 'icon icon-ora-da-firmare' && p.sfondo === 'rgb(187, 228, 226)' && p.colonna && p.vista,
+    'planning vero: l\'icona da cliccare per la 2ª ora è quella arancione della colonna di oggi (sfondo evidenziato da DidUP)', JSON.stringify(p));
+  check(p.ieri === '3:da-firmare' && p.domenica === null && p.voce === 'ext-treelistitem-3' && p.gruppo === 'ext-treelistitem-2',
+    'planning vero: gli altri giorni stanno nelle loro colonne (ieri un\'ora non firmata); domenica nessuna colonna; voce del menu riconosciuta', JSON.stringify(p));
+
+  // ------------------------------------------------------------------
   // La stessa funzione sulla pagina VERA salvata dal registro (tests/mock/bacheca.html): markup, id e
   // stili di Ext com'erano, senza gli script di DidUP. Nella 1.4.1 qui il pulsante non compariva:
   // ogni intestazione contiene anche il testo nascosto «Cell value has been edited».
@@ -703,6 +924,29 @@ try {
   check(mv.voce === 1 && mv.gruppo === 0 && !cl.file.length && !cl.pv.length && /failed/.test(rb.out.cls) && rb.out.steps.some(t => /Cliccato «Messaggi da leggere»/.test(t)) &&
     rb.out.steps.some(t => /non vedo la tabella dei Messaggi Bacheca/.test(t)),
     'pagina vera da un\'altra schermata: un clic sulla voce «Messaggi da leggere» del menu (gruppo già aperto); senza DidUP la tabella non arriva e lo dice', JSON.stringify({ mv, cl, steps: rb.out.steps }));
+
+  // La stessa pagina vera come bacheca della classe: DidUP cambia solo il titolo e mostra «LETTURA IN CLASSE» (stesso
+  // markup delle icone, qtip «Conferma lettura in classe») al posto di «PRESA VISIONE». Senza DidUP: dalle righe disegnate.
+  const openVeraClasse = async daFare => {
+    await openVera();
+    await evaluate(`document.querySelector('.main-header-section-clean').textContent = 'Messaggi bacheca da leggere in classe';
+      document.querySelector('#${PV_COL} .x-column-header-text-inner').innerHTML = 'LETTURA<br>IN CLASSE';
+      for (const i of ${JSON.stringify(daFare)}) {
+        const td = document.querySelector('[data-recordindex="' + i + '"] td[data-columnid=${JSON.stringify(PV_COL)}]');
+        td.setAttribute('data-qtip', 'Conferma lettura in classe');
+        td.querySelector('.x-grid-cell-inner').innerHTML = "<a style='text-decoration: none !important;' href='javascript:void(0)'><span style='font-size:18px;color:#ea5c47' class='icon-presa-visione'></span></a>";
+      }`);
+  };
+  await openVeraClasse([1, 2]);
+  rb = await runBacheca(false);
+  cl = await clic();
+  check(rb.asked && /2 messaggi/.test(rb.asked.q) && /Circolare 101/.test(rb.asked.q) && /Circolare 102/.test(rb.asked.q) && /lettura in classe NON la confermo io/.test(rb.asked.q) &&
+    rb.out.steps.some(t => /Sei nella bacheca della classe/.test(t)) && rb.out.steps.some(t => /tabella visibile/.test(t)) && !cl.file.length && !cl.pv.length && !cl.indietro,
+    'pagina vera come bacheca della classe: riconosciuta, elenca i due messaggi da leggere in classe; «Annulla»: nessun clic', JSON.stringify({ asked: rb.asked, cl }));
+  await openVeraClasse([2]);
+  rb = await runBacheca(true);
+  cl = await clic();
+  check(cl.file.join() === '2' && !cl.pv.length && !cl.indietro, 'pagina vera come bacheca della classe, «Apri i file»: un clic sulla colonna «File» della riga giusta, nessuno su «LETTURA IN CLASSE»', JSON.stringify(cl));
   await send('Emulation.clearDeviceMetricsOverride');
 
   console.log('\nErrori JS in console:', consoleErrors.length ? consoleErrors : 'nessuno');
