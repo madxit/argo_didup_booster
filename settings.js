@@ -291,7 +291,7 @@ var FIRMA_MODES = [
   { id: 'ora', action: 'firma', label: 'Firma ora', tip: 'Firma ora: la tua lezione in corso o la prossima',
     desc: 'Firma la tua lezione in corso (o la prossima, dopo averti chiesto il permesso).' },
   { id: 'oggi', action: 'firma-oggi', label: 'Firma ore di oggi', tip: 'Firma ore di oggi: tutte le tue lezioni di oggi non ancora firmate',
-    desc: 'Firma in una volta tutte le tue lezioni di oggi non ancora firmate, dopo una conferma con l\'elenco delle ore.' }
+    desc: 'Firma in una volta tutte le tue lezioni di oggi non ancora firmate, dal planning settimanale, dopo una conferma con l\'elenco delle ore.' }
 ];
 
 function firmaMode(s) {

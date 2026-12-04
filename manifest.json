@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Argo DidUP Booster",
-  "version": "1.4.4",
+  "version": "1.4.6",
   "description": "Argo DidUP Booster: accesso automatico con SPID o CIE, pulsanti Firma e Appello nel registro, i tuoi argomenti e compiti, file della Bacheca da aprire e sessione sempre attiva.",
   "permissions": [
     "storage",

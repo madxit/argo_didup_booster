@@ -157,6 +157,7 @@ const DIDUP = { times, utente: 'ROSSI MARIO', docenteRiga: 'ROSSI MARIO',
 await send('Emulation.setDeviceMetricsOverride', { width: 1100, height: 640, deviceScaleFactor: 1.5, mobile: false });
 const didup = async (cfg, extraSettings = {}, wait = 1300) => {
   await navigate(`${BASE}/voti/app`, 100);
+  await evaluate(`sessionStorage.removeItem('argoBoosterOrari')`);   // ogni scena senza orari ricordati (1.4.5)
   await store({ ...SETTINGS, argoDashboardPattern: `${BASE}/voti/`, argoLoginUrl: `${BASE}/auth/sso/login`, basePortalUrl: `${BASE}/voti/`, ...extraSettings });
   await navigate(`${BASE}/voti/app#${encodeURIComponent(JSON.stringify({ ...DIDUP, ...cfg }))}`, wait);
 };
@@ -207,7 +208,7 @@ await waitResult();
 await shotPanel('pannello-firma.png');
 
 // Prossima lezione non ancora iniziata: chiede il permesso
-await didup({ signed: ['3A#1', '3A#2', '4B#3'], times: { ...times, 3: `${hm(nowMin - 70)} - ${hm(nowMin - 10)}`, 4: `${hm(nowMin - 10)} - ${hm(nowMin + 20)}`, 5: `${hm(nowMin + 20)} - ${hm(nowMin + 80)}` } });
+await didup({ signed: ['3A#1', '3A#2', '4B#3'], times: { 1: `${hm(nowMin - 190)} - ${hm(nowMin - 130)}`, 2: `${hm(nowMin - 130)} - ${hm(nowMin - 70)}`, 3: `${hm(nowMin - 70)} - ${hm(nowMin - 10)}`, 4: `${hm(nowMin - 10)} - ${hm(nowMin + 20)}`, 5: `${hm(nowMin + 20)} - ${hm(nowMin + 80)}` } });
 await tb(`root.querySelector('[data-action="firma"]').click()`);
 await waitResult('stop');
 await shotPanel('pannello-domanda.png');

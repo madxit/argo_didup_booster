@@ -13,6 +13,7 @@
   .x-treelist-row { padding: 10px 14px; cursor: pointer; }
   .x-treelist-item-wrap { display: flex; gap: 8px; }
   .x-treelist-item-expandable:not(.x-treelist-item-expanded) > .x-treelist-container { display: none; }   /* gruppo chiuso */
+  .x-treelist-item-collapsed > .x-treelist-container { display: none; }
   .x-treelist-item-expandable > .x-treelist-row .x-treelist-item-expander { margin-left: auto; width: 12px; }
   .x-treelist-item-expandable > .x-treelist-row .x-treelist-item-expander::before { content: '▸'; }
   .x-treelist-item-expanded > .x-treelist-row .x-treelist-item-expander::before { content: '▾'; }
@@ -43,6 +44,10 @@
   .icon-presa-visione, .icon-presa-visione-check { display: inline-block; width: 22px; height: 16px; border-radius: 50%; }
   .icon-presa-visione { background: #ea5c47; } .icon-presa-visione-check { background: #7abb63; }
   .btn-grey { display: inline-block; padding: 6px 12px; border: 1px solid #aaa; background: #eee; cursor: pointer; }
+  /* Planning settimanale (riepilogo-del-giorno-view) */
+  .planning .x-grid-header-ct .x-column-header { width: 140px; flex: none; } .planning .x-grid-header-ct .x-column-header:first-child { width: 60px; }
+  .planning table.x-grid-item { width: auto; } .planning td.x-grid-cell { width: 140px; height: 50px; box-sizing: border-box; vertical-align: top; }
+  .planning td.x-grid-cell:first-child { width: 60px; } .materia-classe { font-size: 11px; } .displayNone { display: none !important; }
 </style></head>
 <body>
 <div class="x-panel header" id="headerpnl-1"><div class="header-sub-div"><div class="logo_programma cursor-pointer"></div><div class="intestazione" id="intestazioneId">ITT di prova</div></div>
@@ -65,6 +70,8 @@
       { classe: '5C', lezioni: [{ numOra: 5, materia: 'SISTEMI E RETI' }] }
     ],
     times: { 1: '08:00 - 09:00', 2: '09:00 - 10:00', 3: '10:00 - 11:00', 4: '11:00 - 12:00', 5: '12:00 - 13:00' },
+    // orari diversi per classe, come nel giornale di classe vero ({ "4B": { "3": "16:00-17:00" } }); le ore non indicate usano «times»
+    orari: {},
     signed: [], timesInDashboard: true, timesInRegistro: true, classeDocente: false,
     homeMenu: true, homeClickBroken: false, iconCls: null, start: 'home', delay: 250,
     // classe articolata / compresenza: { "5C": { "5": { docente: "BIANCHI ANNA", firmata: true } } } → riga del collega prima della tua
@@ -83,21 +90,46 @@
       { data: '2026-11-17', categoria: 'Genitori', oggetto: 'Comunicazione alle famiglie', file: ['famiglie.pdf'], pv: false, pvFatta: false },
       { data: '2026-11-16', categoria: 'Circolari', oggetto: 'Circolare n. 99 - Uscita didattica', file: ['circolare_99.pdf'], pv: true, pvFatta: false }
     ],
+    // Bacheca della classe («Messaggi bacheca da leggere in classe», pulsante «Messaggi da leggere in classe» del
+    // giornale di classe): stessa schermata, colonna «LETTURA IN CLASSE» (lc: lettura richiesta; lcFatta: confermata).
+    // bachecaClasseDaHome: aperta dalla Home, dove DidUP nasconde la colonna «LETTURA IN CLASSE».
+    messaggiClasse: [
+      { data: '2026-11-05', categoria: 'Comunicazione', oggetto: 'Variazione orario di domani', file: ['variazione.pdf', 'orario.pdf'], lc: true, lcFatta: false },
+      { data: '2026-11-04', categoria: 'Circolare', oggetto: 'Assemblea di istituto', file: ['assemblea.pdf'], lc: true, lcFatta: true },
+      { data: '2026-11-03', categoria: 'Comunicazione', oggetto: 'Uscita anticipata senza allegati', file: [], lc: true, lcFatta: false },
+      { data: '2026-11-02', categoria: 'Circolare', oggetto: 'Open day della scuola', file: ['open_day.pdf'], lc: true, lcFatta: false }
+    ],
+    bachecaClasseDaHome: false,
+    // ore del giornale di classe (righe 1…numOre; le ore senza orario in «times»/«orari» non lo mostrano, come dalla 7ª in su nel vero)
+    numOre: 5,
     bufferRows: 0,          // > 0: come Ext, la tabella disegna solo alcune righe alla volta
     openSelf: false,        // come la web app di DidUP: window.open(url, '_self')
     // Menu «Bacheca → Messaggi da leggere»: gruppo aperto all'inizio? clic sulla voce senza effetto
     // (per provare il ripiego del ponte)? ritardo del clic (Ext: createBuffered di 500 ms)
-    bachecaMenuAperto: false, bachecaMenuBroken: false, menuDelay: 500
+    bachecaMenuAperto: false, bachecaMenuBroken: false, menuDelay: 500,
+    // Planning settimanale («Registro → Planning Settimanale»): giorno di oggi (giovedì, come la data del
+    // registro finto), gruppo «Registro» aperto all'inizio? clic sulla voce senza effetto? Lezioni di altri
+    // giorni (non vanno mai toccate) e ore che DidUP non firma dal planning (lezione fuori orario o più lezioni
+    // diverse nella stessa ora: il clic apre solo il giornale di classe).
+    oggi: '2026-11-05', registroMenuAperto: false, planningMenuBroken: false,
+    planningAltri: [{ giorno: -1, numOra: 1, classe: '3A', materia: 'INFORMATICA', firmata: false }, { giorno: 1, numOra: 2, classe: '4B', materia: 'TPSIT', firmata: false },
+      { giorno: -3, numOra: 3, classe: '5C', materia: 'SISTEMI E RETI', firmata: true }],
+    fuoriOrario: []
   };
   const cfg = Object.assign({}, DEFAULT, JSON.parse(decodeURIComponent(location.hash.slice(1) || '%7B%7D')));
   const signed = new Set(cfg.signed);
   const log = window.__didup = { homeClicks: 0, apiHome: 0, signClicks: [], unsignAttempts: 0, otherClicks: 0, opened: [], appelloOpened: 0, cfg,
     bachecaFileClicks: [], allegatoClicks: [], presaVisioneClicks: 0, bachecaBack: 0, allegatiBack: 0, windowOpens: [],
-    bachecaGroupToggles: 0, bachecaMenuClicks: 0, apiBacheca: 0, gestioneBachecaClicks: 0, homeMessaggiClicks: 0 };
+    bachecaGroupToggles: 0, bachecaMenuClicks: 0, apiBacheca: 0, gestioneBachecaClicks: 0, homeMessaggiClicks: 0,
+    letturaClasseClicks: 0, bachecaClasseBack: 0, bachecaClasseOpened: 0,
+    registroGroupToggles: 0, planningMenuClicks: 0, apiPlanning: 0, planningSignClicks: [], planningOpenOnly: [], planningUnsign: 0,
+    planningAltriGiorni: 0, planningLiberaClicks: 0, planningOpened: 0 };
   let seq = 1000;
   const nextId = x => `${x}-${++seq}`;
   const $d = document.getElementById('desktop');
-  const views = { dashboard: null, registro: null, appello: null, bacheca: null, allegati: null };
+  const views = { dashboard: null, registro: null, appello: null, bacheca: null, allegati: null, planning: null };
+  // orario di un'ora in una classe (giornale di classe)
+  const timeOf = (classe, n) => ((cfg.orari[classe] || {})[n]) || cfg.times[n] || '';
   let stato = null;                        // registro aperto: { classe, numOra }
 
   // ---- maschera di caricamento (come Ext) ----
@@ -114,22 +146,28 @@
       <ul class="x-treelist-container"></ul></li>`;
   // Gruppo come in DidUP 4.55.0: «Bacheca» (expandable, chiuso finché non si clicca) con le voci
   // «Messaggi da leggere» (letturabachecaview, data-recordid 27) e «Gestione Bacheca».
-  const group = (key, icon, text, open, children) => `<li class="x-treelist-item x-treelistitem x-treelist-item-with-icon x-treelist-item-expandable${open ? ' x-treelist-item-expanded' : ''}" data-menu="${key}">
+  const group = (key, icon, text, open, children) => `<li class="x-treelist-item x-treelistitem x-treelist-item-with-icon x-treelist-item-expandable${open ? ' x-treelist-item-expanded' : ' x-treelist-item-collapsed'}" data-menu="${key}">
       <div class="x-treelist-row"><div class="x-treelist-item-wrap"><div class="x-treelist-item-icon ${icon}"></div>
       <div class="x-treelist-item-text">${text}</div><div class="x-treelist-item-expander"></div></div></div>
       <ul class="x-treelist-container">${children}</ul></li>`;
   menu.innerHTML = `<ul class="x-treelist-root-container">
     ${cfg.homeMenu ? item('home', 'menuicon menuicon-menu-home', 'Home') : ''}
-    <li class="x-treelist-item x-treelist-item-expandable" data-menu="oggi"><div class="x-treelist-row"><div class="x-treelist-item-wrap">
-      <div class="x-treelist-item-icon menuicon menuicon-menu-registro"></div><div class="x-treelist-item-text">Registro</div></div></div>
-      <ul class="x-treelist-container">${item('planning', 'x-fa fa-calendar', 'Planning Settimanale')}</ul></li>
+    ${group('gruppo-registro', 'menuicon menuicon-menu-registro', 'Registro', cfg.registroMenuAperto,
+      item('planning', 'x-fa fa-calendar', 'Planning Settimanale') + item('fuoriclasse', 'x-fa fa-external-link', 'Gestione Fuori Classe'))}
     ${group('gruppo-bacheca', 'menuicon menuicon-menu-bacheca', 'Bacheca', cfg.bachecaMenuAperto,
       item('letturabachecaview', 'x-fa fa-newspaper-o', 'Messaggi da leggere') + item('bachecamainview', 'x-fa fa-edit', 'Gestione Bacheca'))}</ul>`;
   menu.addEventListener('click', e => {               // Ext: listener "click" sull'elemento della treelist
     const li = e.target.closest('.x-treelist-item');
     if (!li || !e.target.closest('.x-treelist-row') || e.target.closest('.x-treelist-row').parentElement !== li) return;
     if (li.dataset.menu === 'home') { log.homeClicks++; if (!cfg.homeClickBroken) cleanDesktopAndShowHome(); }
-    if (li.dataset.menu === 'gruppo-bacheca') { log.bachecaGroupToggles++; li.classList.toggle('x-treelist-item-expanded'); }
+    if (li.dataset.menu === 'gruppo-bacheca' || li.dataset.menu === 'gruppo-registro') {
+      if (li.dataset.menu === 'gruppo-bacheca') log.bachecaGroupToggles++; else log.registroGroupToggles++;
+      li.classList.toggle('x-treelist-item-collapsed', li.classList.toggle('x-treelist-item-expanded') === false);
+    }
+    if (li.dataset.menu === 'planning') {                // onItemclickMenu → onMenuSelectionChange (Ext.defer)
+      log.planningMenuClicks++;
+      if (!cfg.planningMenuBroken) setTimeout(openPlanning, 100);
+    }
     if (li.dataset.menu === 'letturabachecaview') {
       log.bachecaMenuClicks++;
       if (!cfg.bachecaMenuBroken) setTimeout(openBacheca, cfg.menuDelay);   // onItemClick bufferizzato, poi cleanDesktop + push
@@ -200,7 +238,8 @@
   // Righe del registro: per ogni ora l'eventuale collega (classe articolata) e poi la tua lezione.
   function gridRows() {
     const rows = [];
-    for (const n of [1, 2, 3, 4, 5]) {
+    const ultima = Math.max(cfg.numOre, ...((cfg.classi.find(c => c.classe === stato.classe) || { lezioni: [] }).lezioni.map(l => l.numOra)));
+    for (let n = 1; n <= ultima; n++) {
       const co = coDoc(stato.classe, n);
       const mine = myLesson(stato.classe, n);
       if (co) rows.push({ numOra: n, mine: false, docente: co.docente, materia: co.materia || 'ITALIANO', firmata: Boolean(co.firmata) });
@@ -214,7 +253,7 @@
     grid.querySelector('.x-grid-view').innerHTML = gridRows().map((r, i) => {
       const n = r.numOra;
       const cls = r.mine ? (cfg.iconCls || (r.firmata ? 'icon-ora-firmata' : 'icon-ora-da-firmare')) : (r.firmata ? 'icon-ora-firmata' : 'icon-ora-plus');
-      const time = cfg.timesInRegistro && cfg.times[n] ? `<span class = "flex-basis-100 mt-2"><div>${cfg.times[n]}</div></span>` : '';
+      const time = cfg.timesInRegistro && timeOf(stato.classe, n) ? `<span class = "flex-basis-100 mt-2"><div>${timeOf(stato.classe, n)}</div></span>` : '';
       return `<table class="x-grid-item" data-recordindex="${i}"><tbody><tr class="x-grid-row">
         <td class="x-grid-cell x-grid-cell-col-firma"><div class="x-grid-cell-inner">${renderIconaFirma(cls, n, null, r.mine).replace('</div>', time + '</div>')}</div></td>
         <td class="x-grid-cell x-grid-cell-col-docente"><div class="x-grid-cell-inner">${r.docente}</div></td>
@@ -229,6 +268,7 @@
     log.opened.push(`${classe}#${numOra}`);
     withMask(() => {
       if (views.dashboard) views.dashboard.classList.add('x-hidden-display');   // card layout: la Home resta nascosta
+      if (views.planning) views.planning.classList.add('x-hidden-display');     // …e il planning (push del giornale)
       stato = { classe, numOra };
       const v = document.createElement('div');
       v.id = nextId('registro-main-view');
@@ -236,7 +276,8 @@
           <div>${renderIconaFirma(iconFor(classe, numOra), numOra)}<span class="fontSize-20 argo-redtext-color"><b>giovedì 5 novembre</b></span> ${classe}</div>
           <a class="base-registri-menu-button menu-registro-giornale-classe" role="button"><span class="x-btn-inner">Giornale di classe</span></a>
           <a class="base-registri-menu-button menu-registro-appello" role="button"><span class="x-btn-inner">Appello</span></a>
-          <a class="base-registri-menu-button menu-registro-note" role="button"><span class="x-btn-inner">Note</span></a></div>
+          <a class="base-registri-menu-button menu-registro-note" role="button"><span class="x-btn-inner">Note</span></a>
+          <a class="x-btn btn-blue btn-messaggi-classe" role="button" id="${nextId('button')}"><span class="x-btn-inner">Messaggi da leggere in classe <span class="badge">3</span></span></a></div>
         <div class="x-grid" id="${nextId('gridpanel')}"><div class="x-grid-header-ct">
           ${colHeader('col-firma', 'FIRMA')}
           ${colHeader('col-docente', 'Docente')}
@@ -265,6 +306,7 @@
         log.signClicks.push(`${stato.classe}#${n}`);
         withMask(() => { signed.add(`${stato.classe}#${n}`); renderGrid(grid); });   // apriGiornaleDiClasse
       });
+      v.querySelector('.btn-messaggi-classe').addEventListener('click', () => openBachecaClasse(false));   // apriMessaggiBachecaDaLeggereInClasse
       v.querySelector('.menu-registro-appello').addEventListener('click', e => {
         if (!appelloEnabled()) return;                    // pulsante Ext disabilitato
         withMask(() => {
@@ -284,8 +326,15 @@
     .map(([dataIndex, text, width], i) => ({ dataIndex, text, width, id: `gridcolumn-${2001 + i}` }));
   const msgData = cfg.messaggi.map((m, i) => ({ pk: 'msg' + i, datGiorno: m.data, desCategoria: m.categoria, desMessaggio: m.oggetto, desDocumento: String(100 + i),
     desMittente: 'DIRIGENTE', numAllegati: m.file.length, fileAllegati: m.file.join(','), docentiPv: m.pv, docentiPvConfermata: m.pvFatta, downloadEffettuato: false, file: m.file }));
-  let msgRecsCache = null;   // (rec è definita più sotto)
-  const msgRecsAll = () => msgRecsCache || (msgRecsCache = msgData.map(d => rec(d)));
+  // bacheca della classe (tipoGestione «letturaInClasse»): niente PRESA VISIONE, c'è «LETTURA IN CLASSE»
+  const COLS_CLASSE = [...COLS.slice(0, 7), { dataIndex: 'letturaClasse', text: 'LETTURA<br>IN CLASSE', width: 90, id: 'gridcolumn-2110' }];
+  const msgDataClasse = cfg.messaggiClasse.map((m, i) => ({ pk: 'cls' + i, datGiorno: m.data, desCategoria: m.categoria, desMessaggio: m.oggetto, desDocumento: String(200 + i),
+    desMittente: 'Preside/Segreteria', numAllegati: m.file.length, fileAllegati: m.file.join(','), docentiPv: false, docentiPvConfermata: false,
+    letturaClasse: m.lc, letturaClasseConfermata: m.lcFatta, downloadEffettuato: false, file: m.file }));
+  // B: bacheca aperta (scuola o classe), con le colonne disegnate e i suoi messaggi
+  let B = { tipo: 'scuola', cols: COLS, tutte: COLS, data: msgData };
+  const recsCache = new Map();   // (rec è definita più sotto)
+  const msgRecsAll = () => recsCache.get(B.data) || (recsCache.set(B.data, B.data.map(d => rec(d))), recsCache.get(B.data));
   let bufStart = 0;
   const colStyle = c => c.width ? `width:${c.width}px;flex:none` : 'flex:1';
   function cellHtml(c, d) {
@@ -295,46 +344,76 @@
       if (d.docentiPv) return `<a style='text-decoration: none !important;' href='javascript:void(0)'><span style='font-size:18px;color:#ea5c47' class='icon-presa-visione fontSize-25'></span></a>`;
       return '';
     }
+    if (c.dataIndex === 'letturaClasse') {
+      if (d.letturaClasse && d.letturaClasseConfermata) return `<a style='text-decoration: none !important;' href='javascript:void(0)'><span style='font-size:18px;color:#7abb63;padding-left:12px' class='icon-presa-visione-check'></span></a>`;
+      if (d.letturaClasse) return `<a style='text-decoration: none !important;' href='javascript:void(0)'><span style='font-size:18px;color:#ea5c47' class='icon-presa-visione'></span></a>`;
+      return '';
+    }
     if (c.dataIndex === 'desUrl' || c.dataIndex === 'datScadenzaAdesione') return '';
     return String(d[c.dataIndex] ?? '');
   }
   function renderMessaggi() {
     const grid = views.bacheca.querySelector('.x-grid');
-    const n = cfg.bufferRows > 0 ? cfg.bufferRows : msgData.length;
-    grid.querySelector('.x-grid-view').innerHTML = msgData.map((d, i) => i < bufStart || i >= bufStart + n ? '' :
+    const n = cfg.bufferRows > 0 ? cfg.bufferRows : B.data.length;
+    grid.querySelector('.x-grid-view').innerHTML = B.data.map((d, i) => i < bufStart || i >= bufStart + n ? '' :
       `<table class="x-grid-item" data-recordindex="${i}" style="width:100%"><tbody><tr class="x-grid-row" style="display:flex">` +
-      COLS.map(c => `<td class="x-grid-cell x-grid-td x-grid-cell-${c.id}" data-columnid="${c.id}" style="${colStyle(c)}"` +
-        (c.dataIndex === 'numAllegati' && d.numAllegati ? ` data-qtip="${d.fileAllegati}"` : c.dataIndex === 'docentiPv' && d.docentiPv && !d.docentiPvConfermata ? ' data-qtip="Conferma presa visione"' : '') +
+      B.cols.map(c => `<td class="x-grid-cell x-grid-td x-grid-cell-${c.id}" data-columnid="${c.id}" style="${colStyle(c)}"` +
+        (c.dataIndex === 'numAllegati' && d.numAllegati ? ` data-qtip="${d.fileAllegati}"` : c.dataIndex === 'docentiPv' && d.docentiPv && !d.docentiPvConfermata ? ' data-qtip="Conferma presa visione"'
+          : c.dataIndex === 'letturaClasse' && d.letturaClasse && !d.letturaClasseConfermata ? ' data-qtip="Conferma lettura in classe"' : '') +
         `><div class="x-grid-cell-inner">${cellHtml(c, d)}</div></td>`).join('') + `</tr></tbody></table>`).join('');
   }
   function openBacheca() {
     destroyAll();
+    withMask(() => mostraBacheca({ tipo: 'scuola', cols: COLS, tutte: COLS, data: msgData }));
+  }
+  // Bacheca della classe: DidUP la apre sopra il giornale di classe (push), che resta nascosto;
+  // dalla Home (daHome) la colonna «LETTURA IN CLASSE» è nascosta.
+  function openBachecaClasse(daHome = cfg.bachecaClasseDaHome) {
     withMask(() => {
-      const v = document.createElement('div');
-      v.id = nextId('bachecamainview');
-      v.className = 'bacheca';
-      v.innerHTML = `<div id="${nextId('listamessaggibachecanuovaview')}" class="lista">
-          <div class="bacheca-top"><div><div class="main-header-section-clean">Messaggi Bacheca</div></div>
-            <a class="x-btn btn-grey" id="${nextId('button')}" role="button"><span class="x-btn-inner">Indietro</span></a></div>
-          <div class="bacheca-ordina"><span>Ordina messaggi per</span>${['Data', 'Categoria', 'Messaggio', 'Inserimento', 'Documento'].map(t => `<label><input type="radio" name="ord">${t}</label>`).join('')}</div>
-          <div class="x-panel x-grid gridPanelDefaultBorder" id="${nextId('gridpanel')}"><div class="x-grid-header-ct">` +
-            COLS.map(c => colHeader(c.id, c.text, colStyle(c))).join('') +
-          `</div><div class="x-grid-view"></div></div></div>`;
-      $d.appendChild(v);
-      views.bacheca = v;
-      renderMessaggi();
-      v.querySelector('.bacheca-top .btn-grey').addEventListener('click', () => { log.bachecaBack++; cleanDesktopAndShowHome(); });   // handler 'back': esce dalla bacheca
-      v.querySelector('.x-grid').addEventListener('click', e => {      // cellClick: 'rowClickBacheca'
-        const td = e.target.closest('td'); const row = e.target.closest('.x-grid-item');
-        if (!td || !row) return;
-        const d = msgData[Number(row.dataset.recordindex)];
-        const col = COLS.find(c => c.id === td.dataset.columnid);
-        if (col.dataIndex === 'numAllegati' && e.target.nodeName === 'A') { log.bachecaFileClicks.push(d.pk); openAllegati(d); }
-        if (col.dataIndex === 'docentiPv' && e.target.nodeName === 'SPAN' && d.docentiPv && !d.docentiPvConfermata) {
-          log.presaVisioneClicks++;                        // confermaPresaVisione: in DidUP la conferma vera
-          d.docentiPvConfermata = true; renderMessaggi();
-        }
-      });
+      if (views.registro) views.registro.classList.add('x-hidden-display');
+      if (views.dashboard) views.dashboard.classList.add('x-hidden-display');
+      log.bachecaClasseOpened++;
+      mostraBacheca({ tipo: 'classe', cols: daHome ? COLS_CLASSE.slice(0, 7) : COLS_CLASSE, tutte: COLS_CLASSE, data: msgDataClasse });
+    });
+  }
+  function mostraBacheca(b) {
+    B = b;
+    bufStart = 0;
+    const classe = b.tipo === 'classe';
+    const v = document.createElement('div');
+    v.id = nextId('bachecamainview');
+    v.className = 'bacheca';
+    v.innerHTML = `<div id="${nextId('listamessaggibachecanuovaview')}" class="lista">
+        <div class="bacheca-top"><div><div class="main-header-section-clean"${classe ? ' style="display:none"' : ''}>Messaggi Bacheca</div></div>
+          <a class="x-btn btn-grey" id="${nextId('button')}" role="button"><span class="x-btn-inner">Indietro</span></a></div>` +
+        (classe ? '<div style="padding:0 10px"><div class="main-header-section-clean">Messaggi bacheca da leggere in classe</div></div>' : '') +
+        `<div class="bacheca-ordina"><span>Ordina messaggi per</span>${['Data', 'Categoria', 'Messaggio', 'Inserimento', 'Documento'].map(t => `<label><input type="radio" name="ord">${t}</label>`).join('')}</div>
+        <div class="x-panel x-grid gridPanelDefaultBorder" id="${nextId('gridpanel')}"><div class="x-grid-header-ct">` +
+          b.cols.map(c => colHeader(c.id, c.text, colStyle(c))).join('') +
+        `</div><div class="x-grid-view"></div></div></div>`;
+    $d.appendChild(v);
+    views.bacheca = v;
+    renderMessaggi();
+    v.querySelector('.bacheca-top .btn-grey').addEventListener('click', () => {      // handler 'back': esce dalla bacheca
+      if (!classe) { log.bachecaBack++; cleanDesktopAndShowHome(); return; }
+      log.bachecaClasseBack++;                                                    // della classe: torna al giornale (pop)
+      v.remove(); views.bacheca = null;
+      (views.registro || views.dashboard).classList.remove('x-hidden-display');
+    });
+    v.querySelector('.x-grid').addEventListener('click', e => {      // cellClick: 'rowClickBacheca'
+      const td = e.target.closest('td'); const row = e.target.closest('.x-grid-item');
+      if (!td || !row) return;
+      const d = B.data[Number(row.dataset.recordindex)];
+      const col = B.cols.find(c => c.id === td.dataset.columnid);
+      if (col.dataIndex === 'numAllegati' && e.target.nodeName === 'A') { log.bachecaFileClicks.push(d.pk); openAllegati(d); }
+      if (col.dataIndex === 'docentiPv' && e.target.nodeName === 'SPAN' && d.docentiPv && !d.docentiPvConfermata) {
+        log.presaVisioneClicks++;                        // confermaPresaVisione: in DidUP la conferma vera
+        d.docentiPvConfermata = true; renderMessaggi();
+      }
+      if (col.dataIndex === 'letturaClasse' && e.target.nodeName === 'SPAN' && d.letturaClasse && !d.letturaClasseConfermata) {
+        log.letturaClasseClicks++;                       // confermaLetturaClasse: in DidUP la conferma vera
+        d.letturaClasseConfermata = true; renderMessaggi();
+      }
     });
   }
   function openAllegati(msg) {
@@ -370,6 +449,89 @@
     });
   }
 
+  // ---- Planning settimanale (riepilogo-del-giorno-view, «Le mie lezioni») ----
+  // Come in DidUP: colonna «Ora» (icona «icon-N», nessun orario) e una colonna per giorno; ogni cella
+  // ha un'icona di firma per tutte le sue lezioni, poi materia e classe (ordinaLezioni). Il clic
+  // sull'icona di una cella (onOrarioGridClicked → firmaTuttoDaCimitero): giorno futuro → solo il
+  // giornale; cella già firmata → «Conferma elimina firma»; altrimenti, se tutte le lezioni sono
+  // «da orario» (firmaMultipla), le firma (lezioni/firma) ed entra nel giornale; se no entra solo.
+  const SIGLE = ['Dom', 'Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab'];
+  const pad2 = n => String(n).padStart(2, '0');
+  const oggi = new Date(cfg.oggi + 'T12:00:00');
+  const lunedi = new Date(oggi); lunedi.setDate(oggi.getDate() - ((oggi.getDay() + 6) % 7));
+  const giorniSettimana = [0, 1, 2, 3, 4, 5].map(i => { const d = new Date(lunedi); d.setDate(lunedi.getDate() + i); return d; });
+  const offsetDi = d => Math.round((d - oggi) / 86400000);
+  function lezioniCella(d, n) {
+    const off = offsetDi(d);
+    if (off === 0) {
+      return cfg.classi.filter(c => myLesson(c.classe, n)).map(c => ({ classe: c.classe, materia: myLesson(c.classe, n).materia,
+        firmata: signed.has(`${c.classe}#${n}`), daOrario: !cfg.fuoriOrario.includes(`${c.classe}#${n}`) && !cfg.righeAltrui.includes(`${c.classe}#${n}`), oggi: true }));
+    }
+    return cfg.planningAltri.filter(a => a.giorno === off && a.numOra === n).map(a => ({ ...a, daOrario: true, oggi: false }));
+  }
+  function cellaPlanning(d, n, colId, sel) {
+    const lez = lezioniCella(d, n);
+    const td = `<td class="x-grid-cell x-grid-td x-grid-cell-${colId} cimiteroCellOvered x-wrap-cell" style="${sel ? 'background-color: #bbe4e2' : ''}" data-columnid="${colId}"><div class="x-grid-cell-inner" style="text-align:center;">`;
+    if (!lez.length) return td + `<div><div></div><div class="icon icon-ora-libera cursor-pointer iconCimiteroOvered displayNone"></div></div></div></td>`;
+    const icona = lez.every(l => l.firmata) ? 'icon-ora-firmata' : 'icon-ora-da-firmare';
+    let descr = '';
+    lez.forEach((l, i) => {
+      const spanCl = `<span class='materia-classe cursor-pointer' data-pkclasse="pk${l.classe}">${l.classe}</span>`;
+      if (i > 0 && lez[i - 1].materia === l.materia) descr += `<b> - ${spanCl}</b>`;
+      else descr += (i > 0 ? '<br> ' : '') + `<span class='materia-classe cursor-pointer' data-pkclasse="pk${l.classe}" data-pkmateria="pk${l.materia}">${l.materia}</span><b><br>${spanCl}</b>`;
+    });
+    return td + `<div><div style='font-size:25px;'><span class='icon ${icona}'></span></div><div>${descr}</div><div class="icon icon-ora-libera cursor-pointer"></div></div></div></td>`;
+  }
+  function openPlanning() {
+    destroyAll();
+    withMask(() => {
+      log.planningOpened++;
+      const cols = ['gridcolumn-3001', ...giorniSettimana.map((d, i) => `gridcolumn-${3002 + i}`)];
+      const v = document.createElement('div');
+      v.id = nextId('registro-main-view');
+      v.className = 'planning';
+      v.innerHTML = `<div id="${nextId('riepilogo-del-giorno-view')}"><label class="main-header-section-clean">Le mie lezioni</label>
+        <div class="x-panel x-grid gridPanelDefaultBorder" id="${nextId('orario-settimanale-grid')}"><div class="x-grid-header-ct">` +
+        colHeader(cols[0], 'Ora') + giorniSettimana.map((d, i) => colHeader(cols[i + 1], `${SIGLE[d.getDay()]} ${pad2(d.getDate())}/${pad2(d.getMonth() + 1)}/${d.getFullYear()}`)).join('') +
+        `</div><div class="x-grid-view">` +
+        [1, 2, 3, 4, 5, 6].map(n => `<table class="x-grid-item" data-recordindex="${n - 1}"><tbody><tr class="row-height-50 x-grid-row">` +
+          `<td class="x-grid-cell x-grid-cell-${cols[0]}" data-columnid="${cols[0]}"><div class="x-grid-cell-inner"><div class="icon icon-${n}"></div></div></td>` +
+          giorniSettimana.map((d, i) => cellaPlanning(d, n, cols[i + 1], offsetDi(d) === 0)).join('') + `</tr></tbody></table>`).join('') +
+        `</div></div></div>`;
+      $d.appendChild(v);
+      views.planning = v;
+      v.querySelector('.x-grid-view').addEventListener('click', e => {      // cellclick: onOrarioGridClicked
+        const td = e.target.closest('td'); const row = e.target.closest('.x-grid-item');
+        if (!td || !row || e.target.tagName === 'TD') return;
+        const ci = [...row.querySelectorAll('td')].indexOf(td);
+        if (ci <= 0) return;
+        const d = giorniSettimana[ci - 1], n = Number(row.dataset.recordindex) + 1;
+        const lez = lezioniCella(d, n);
+        const cls = e.target.className || '';
+        if (offsetDi(d) !== 0 && /icon-ora-(da-firmare|firmata)/.test(cls)) log.planningAltriGiorni++;
+        if (/icon-ora-libera/.test(cls)) { log.planningLiberaClicks++; return; }
+        if (!/icon-ora-(da-firmare|firmata)/.test(cls) || !lez.length) return;
+        if (offsetDi(d) > 0) { openRegistro(lez[0].classe, n); return; }     // giorno futuro: entraNelRegistro
+        const multi = lez.every(l => l.daOrario && l.materia === lez[0].materia && l.firmata === lez[0].firmata);
+        if (multi && lez[0].firmata) {
+          log.planningUnsign++; log.unsignAttempts++;
+          const box = document.createElement('div');
+          box.className = 'x-window x-message-box'; box.id = nextId('messagebox');
+          box.innerHTML = '<div class="x-window-body"><div class="x-window-text">Conferma elimina firma. Vuoi procedere?</div></div>';
+          document.body.appendChild(box);
+          return;
+        }
+        if (multi) {
+          if (offsetDi(d) === 0) lez.forEach(l => { signed.add(`${l.classe}#${n}`); log.planningSignClicks.push(`${l.classe}#${n}`); });
+          else { lez.forEach(l => { l.firmata = true; }); log.planningSignClicks.push(`altro-giorno#${n}`); }
+        } else {
+          log.planningOpenOnly.push(`${lez[0].classe}#${n}`);
+        }
+        withMask(() => openRegistro(lez[0].classe, n));                    // firmaOrario → entraNelRegistro
+      });
+    });
+  }
+
   // ---- oggetti Ext/WSX letti da page-bridge.js ----
   const rec = data => ({ get: f => data[f], getData: () => data, data });
   window.Ext = {
@@ -382,12 +544,12 @@
             const [den, sez] = [c.classe.slice(0, 1), c.classe.slice(1)];
             return rec({ desDenominazione: den, desSezione: sez, lezioni: c.lezioni.map(l => Object.assign(
               { numOra: l.numOra, firmata: homeIconFor(c.classe, l.numOra) === 'icon-ora-firmata', materia: { desDescrizione: l.materia, pk: 'm' + l.numOra } },
-              cfg.timesInDashboard ? { oraInizioFine: cfg.times[l.numOra] } : {})) });
+              cfg.timesInDashboard ? { oraInizioFine: timeOf(c.classe, l.numOra) } : {})) });
           }) } }) }];
       }
       if (sel === 'attivita-view' && views.registro) {
         return [{ isVisible: () => !views.registro.classList.contains('x-hidden-display'), lookupViewModel: () => ({ getStore: n => n !== 'attivita' ? null : {
-          getRange: () => gridRows().map(r => rec({ numOra: r.numOra, oraInizioFine: cfg.timesInRegistroData ? cfg.times[r.numOra] : '',
+          getRange: () => gridRows().map(r => rec({ numOra: r.numOra, oraInizioFine: cfg.timesInRegistroData ? timeOf(stato.classe, r.numOra) : '',
             nominativoDocente: r.docente, anagrafePK: r.mine ? 'me' : 'other', flgPresente: r.firmata ? 'S' : 'N' })) } }) }];
       }
       if (sel === 'appello-classe-view' && views.appello) return [{ isVisible: () => true }];
@@ -395,10 +557,11 @@
         const lista = views.bacheca.querySelector('.lista');
         const gridEl = lista.querySelector('.x-grid');
         const grid = { isVisible: () => true, el: { dom: gridEl }, getStore: () => ({ getRange: () => msgRecsAll(), getAt: i => msgRecsAll()[i] }),
-          getColumns: () => COLS.map(c => ({ dataIndex: c.dataIndex, getItemId: () => c.id, isHidden: () => false })),
+          getColumns: () => B.tutte.map(c => ({ dataIndex: c.dataIndex, getItemId: () => c.id, isHidden: () => !B.cols.includes(c) })),
           ensureVisible: r => { const i = msgRecsAll().indexOf(r); if (cfg.bufferRows > 0 && (i < bufStart || i >= bufStart + cfg.bufferRows)) { bufStart = Math.max(0, i - 1); renderMessaggi(); } },
           getView: () => ({ getNode: r => gridEl.querySelector(`[data-recordindex="${msgRecsAll().indexOf(r)}"]`) }) };
-        return [{ isVisible: () => !lista.classList.contains('x-hidden-display'), down: q => q === 'gridpanel' ? grid : null }];
+        return [{ isVisible: () => !lista.classList.contains('x-hidden-display'), down: q => q === 'gridpanel' ? grid : null,
+          lookupViewModel: () => ({ get: k => k === 'tipoGestione' ? (B.tipo === 'classe' ? 'letturaInClasse' : 'bachecaRegistro') : null }) }];
       }
       if (sel === 'grigliaallegatiperdownloadview' && views.allegati) {
         const a = views.allegati;
@@ -411,11 +574,12 @@
     } }
   };
   window.getUrlBase = () => '/api/';
-  window.WSX = { util: Object.assign({ IDXMENUDASH: 'dashboard-main-view', IDXSUBMENUBACHECALETTURA: 'letturabachecaview' }, cfg.pk ? { getAnagrafePK: () => 'me' } : {}),
+  window.WSX = { util: Object.assign({ IDXMENUDASH: 'dashboard-main-view', IDXSUBMENUBACHECALETTURA: 'letturabachecaview', IDXMENUREGISTRO: 'registro-main-view' }, cfg.pk ? { getAnagrafePK: () => 'me' } : {}),
     app: { getMainView: () => ({
       getController: () => ({ clickMenuItem: id => {
         if (id === 'dashboard-main-view') { log.apiHome++; cleanDesktopAndShowHome(); }
         if (id === 'letturabachecaview') { log.apiBacheca++; openBacheca(); }
+        if (id === 'registro-main-view') { log.apiPlanning++; openPlanning(); }
       } }),
       getViewModel: () => ({ getStore: n => n === 'userdata' ? { getAt: () => rec({ descutente: cfg.utente, anagrafePK: 'me' }) } : null })
     }) } };
@@ -423,6 +587,12 @@
   // ---- schermata iniziale ----
   if (cfg.start === 'home') cleanDesktopAndShowHome();
   else if (cfg.start === 'bacheca') openBacheca();
+  else if (cfg.start === 'bacheca-classe') {          // Home → giornale di 3A → «Messaggi da leggere in classe» (o dalla Home)
+    cleanDesktopAndShowHome();
+    if (cfg.bachecaClasseDaHome) setTimeout(() => openBachecaClasse(true), cfg.delay + 50);
+    else setTimeout(() => { openRegistro('3A', 1); setTimeout(() => openBachecaClasse(false), cfg.delay + 50); }, cfg.delay + 50);
+  }
+  else if (cfg.start === 'planning') openPlanning();
   else if (cfg.start.startsWith('registro:')) { const [, c, n] = cfg.start.split(':'); cleanDesktopAndShowHome(); setTimeout(() => openRegistro(c, Number(n)), cfg.delay + 50); }
   else if (cfg.start === 'editing') {
     cleanDesktopAndShowHome();

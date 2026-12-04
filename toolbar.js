@@ -273,8 +273,9 @@
   const bachecaStep = () => ({
     target: () => bar && bar.buttons.bacheca, round: true, title: 'Apri file dei messaggi',
     text: 'Apre i Messaggi Bacheca dal menu a sinistra (Bacheca → Messaggi da leggere) e, dopo averti mostrato l\'elenco, ' +
-      'apre in nuove schede il primo file di ogni messaggio con la presa visione ancora da fare (occhio rosso).\n' +
-      'La presa visione NON la fa l\'estensione: la confermi sempre tu, cliccando l\'occhio rosso dopo aver letto.'
+      'apre in nuove schede il primo file di ogni messaggio con la presa visione ancora da fare (occhio rosso). ' +
+      'Nella bacheca della classe («Messaggi da leggere in classe») apre i file lì.\n' +
+      'La presa visione NON la fa l\'estensione (e nemmeno la conferma della lettura in classe): la fai sempre tu, cliccando l\'occhio rosso dopo aver letto.'
   });
 
   function showGuide() {
@@ -298,8 +299,8 @@
     if (bar.ids.includes('firma')) steps.push({
       target: btn('firma'), round: true, title: firmaMode(settings).label,
       text: (settings.firmaMode === 'oggi'
-        ? 'Va nella Home, legge le tue lezioni di oggi e, dopo averti mostrato l\'elenco e chiesto conferma, firma tutte quelle non ancora firmate, una classe alla volta.\n'
-        : 'Va nella Home, legge gli orari delle tue lezioni di oggi e firma quella in corso (o la prossima). Se l\'ora non è in corso, prima ti chiede il permesso.\n') +
+        ? 'Apre il Planning Settimanale, legge le tue lezioni di oggi e, dopo averti mostrato l\'elenco e chiesto conferma, firma tutte quelle non ancora firmate, una alla volta.\n'
+        : 'Va nella Home, legge gli orari delle tue lezioni nel giornale di classe e firma quella in corso (o la prossima). Se l\'ora non è in corso, prima ti chiede il permesso.\n') +
         'Nelle classi articolate firma solo la tua riga. Non clicca mai un\'ora già firmata. ' +
         'Nelle impostazioni puoi scegliere tra «Firma ora» e «Firma ore di oggi».'
     });

@@ -18,12 +18,16 @@
 //   • goHome    → apre la Home (ripiego se la voce del menu non si trova)
 //   • goBacheca → apre «Bacheca → Messaggi da leggere» (ripiego se la voce del
 //                 menu non si trova o il clic non ha effetto): clickMenuItem di DidUP
+//   • goPlanning → apre «Registro → Planning Settimanale» (ripiego, come goBacheca)
 //   • viewVisible → una schermata di DidUP (xtype) è visibile?
-//   • bachecaInfo / bachecaMostra / bachecaAllegati → Messaggi Bacheca:
-//                 elenco dei messaggi (presa visione richiesta e fatta, numero
-//                 di file, file già aperto), riga da rendere visibile, elenco
-//                 degli allegati aperto. SOLO LETTURA: la presa visione
-//                 (confermaPresaVisione di DidUP) non viene mai chiamata.
+//   • bachecaInfo / bachecaMostra / bachecaAllegati → Messaggi Bacheca (della
+//                 scuola o, dalla 1.4.6, della classe: «Messaggi bacheca da
+//                 leggere in classe»): elenco dei messaggi (presa visione o
+//                 lettura in classe richiesta e fatta, numero di file, file già
+//                 aperto), riga da rendere visibile, elenco degli allegati
+//                 aperto. SOLO LETTURA: la presa visione (confermaPresaVisione
+//                 di DidUP) e la lettura in classe (confermaLetturaClasse) non
+//                 vengono mai chiamate.
 //   • cattura   → per pochi secondi trattiene le aperture di file di DidUP
 //                 (window.open dopo la risposta del server): Chrome le
 //                 bloccherebbe come popup perché non partono da un clic
@@ -36,7 +40,7 @@
   // Canale versionato: dopo un aggiornamento dell'estensione il ponte nuovo
   // si aggiunge a quello vecchio (rimasto nella pagina) senza che entrambi
   // rispondano alle stesse richieste (es. un argomento inserito due volte).
-  const CHANNEL = 'v6';   // v6 dalla 1.4.3 (goBacheca)
+  const CHANNEL = 'v8';   // v8 dalla 1.4.6 (bachecaInfo: bacheca di classe), v7 nella 1.4.5 (goPlanning)
   const FLAG = '__argoAssistantBridge_' + CHANNEL;
   if (window[FLAG]) return;
   window[FLAG] = true;
@@ -114,15 +118,21 @@
     return c && !c.destroyed && (!c.isVisible || c.isVisible(true));
   }
 
-  function bachecaGrid() {
+  // Elenco dei messaggi visibile: { view, grid } (stessa schermata per la bacheca della scuola
+  // e per quella della classe, che DidUP distingue con tipoGestione).
+  function bachecaLista() {
     const E = ext();
     if (!E || !E.ComponentQuery) return null;
     const views = E.ComponentQuery.query('listamessaggibachecanuovaview').filter(shownCmp);
     for (const v of views.reverse()) {
       const g = v.down && v.down('gridpanel');
-      if (shownCmp(g)) return g;
+      if (shownCmp(g)) return { view: v, grid: g };
     }
     return null;
+  }
+  function bachecaGrid() {
+    const l = bachecaLista();
+    return l ? l.grid : null;
   }
 
   function gridColumns(grid) {
@@ -253,19 +263,42 @@
       return { ok: true };
     },
 
+    // Come il clic su «Registro → Planning Settimanale» nel menu a sinistra (voce
+    // IDXMENUREGISTRO di DidUP: riepilogo-del-giorno-view, «Le mie lezioni»).
+    goPlanning() {
+      const W = window.WSX;
+      const main = W && W.app && W.app.getMainView && W.app.getMainView();
+      const ctrl = main && main.getController && main.getController();
+      const id = W && W.util && W.util.IDXMENUREGISTRO;
+      if (!ctrl || typeof ctrl.clickMenuItem !== 'function' || !id) return { ok: false, reason: 'not-available' };
+      ctrl.clickMenuItem(id);
+      return { ok: true };
+    },
+
     // Messaggi della schermata «Messaggi Bacheca» (store «listaMessaggi»),
     // nell'ordine della tabella (= data-recordindex delle righe).
+    //   tipo: 'classe' per la bacheca della classe (tipoGestione «letturaInClasse»),
+    //         'scuola' per i Messaggi Bacheca del menu
     //   pv: presa visione richiesta al docente · pvFatta: già confermata
+    //   lc: lettura in classe richiesta · lcFatta: già confermata (bacheca della classe)
     //   aperto: DidUP ha registrato l'apertura di un file (downloadEffettuato)
     bachecaInfo() {
-      const grid = bachecaGrid();
+      const lista = bachecaLista();
+      const grid = lista && lista.grid;
       const store = grid && grid.getStore && grid.getStore();
       if (!store || !store.getRange) return { ok: false, reason: 'no-grid' };
+      let tipoGestione = '';
+      try {
+        const vm = lista.view.lookupViewModel ? lista.view.lookupViewModel() : null;
+        tipoGestione = String((vm && vm.get('tipoGestione')) || '');
+      } catch (e) { /* tipo non disponibile */ }
       return {
         ok: true,
+        tipo: tipoGestione === 'letturaInClasse' ? 'classe' : tipoGestione ? 'scuola' : '',
         gridId: grid.el && grid.el.dom ? grid.el.dom.id : grid.id,
         file: columnInfo(grid, 'numAllegati'),
         pv: columnInfo(grid, 'docentiPv'),
+        lc: columnInfo(grid, 'letturaClasse'),
         messaggi: store.getRange().map((r, index) => ({
           index,
           pk: r.get('pk'),
@@ -275,6 +308,8 @@
           numAllegati: Number(r.get('numAllegati')) || 0,
           pv: Boolean(r.get('docentiPv')),
           pvFatta: Boolean(r.get('docentiPvConfermata')),
+          lc: Boolean(r.get('letturaClasse')),
+          lcFatta: Boolean(r.get('letturaClasseConfermata')),
           aperto: Boolean(r.get('downloadEffettuato'))
         }))
       };

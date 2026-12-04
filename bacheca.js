@@ -15,9 +15,16 @@
 //      dell'elenco degli allegati (in una nuova scheda in secondo piano) e
 //      torna ai Messaggi Bacheca con «Indietro».
 //
-// LA PRESA VISIONE NON LA FA MAI L'ESTENSIONE: la colonna «PRESA VISIONE» non
-// viene mai cliccata (ogni clic passa da clickSafe, che lo rifiuta) e il ponte
-// non chiama mai la conferma di DidUP. La fa sempre l'utente, a mano.
+// Bacheca della classe (1.4.6): se è aperta la schermata «Messaggi bacheca da
+// leggere in classe» (dal giornale di classe o dalla Home: è la stessa
+// schermata di DidUP, con la colonna «LETTURA IN CLASSE» al posto di «PRESA
+// VISIONE»), si lavora lì, senza passare dal menu: si aprono i file dei
+// messaggi con la lettura in classe ancora da confermare.
+//
+// LA PRESA VISIONE E LA LETTURA IN CLASSE NON LE CONFERMA MAI L'ESTENSIONE: le
+// colonne «PRESA VISIONE» e «LETTURA IN CLASSE» non vengono mai cliccate (ogni
+// clic passa da clickSafe, che lo rifiuta) e il ponte non chiama mai le
+// conferme di DidUP. Le fa sempre l'utente, a mano.
 //
 // Come apre i file: DidUP li apre con window.open dopo la risposta del server;
 // senza un clic dell'utente Chrome li bloccherebbe come popup. Per pochi
@@ -79,33 +86,50 @@ var ArgoBacheca = (() => {
   const loading = () => [...document.querySelectorAll('.x-mask, #waitmsg')].some(shown);
 
   // ------------------------------------------------------------------
-  // Riconoscere la schermata «Messaggi Bacheca»
+  // Riconoscere la schermata «Messaggi Bacheca» (della scuola o della classe)
   // ------------------------------------------------------------------
 
-  // Titolo della schermata (.main-header-section-clean «Messaggi Bacheca»).
-  function bachecaTitle() {
+  // DidUP usa la stessa schermata (ListaMessaggiBachecaNuovaView) per due bacheche:
+  //   scuola: «Messaggi Bacheca» (menu Bacheca → Messaggi da leggere), colonna «PRESA VISIONE»;
+  //   classe: «Messaggi bacheca da leggere in classe» (pulsante del giornale di classe o della
+  //           Home), colonna «LETTURA IN CLASSE», che DidUP nasconde se la si apre dalla Home.
+  const BACHECHE = [
+    { tipo: 'scuola', titolo: /^\s*Messaggi\s+Bacheca\s*$/i, conferma: 'PRESAVISIONE', serveColonna: true },
+    { tipo: 'classe', titolo: /^\s*Messaggi\s+bacheca\s+da\s+leggere\s+in\s+classe\s*$/i, conferma: 'LETTURAINCLASSE', serveColonna: false }
+  ];
+  // Colonne mai cliccate: in DidUP il clic conferma la presa visione o la lettura in classe.
+  const VIETATE = ['PRESAVISIONE', 'LETTURAINCLASSE'];
+
+  // Titolo della schermata (.main-header-section-clean).
+  function bachecaTitle(b) {
     return [...document.querySelectorAll('.main-header-section-clean')]
-      .find(el => /^\s*Messaggi\s+Bacheca\s*$/i.test(el.textContent || '') && shown(el)) || null;
+      .find(el => b.titolo.test(el.textContent || '') && shown(el)) || null;
   }
 
-  // Tabella dei messaggi: intestazioni «File» e «PRESA VISIONE» visibili nella
-  // stessa riga di intestazioni. Restituisce gli elementi e gli id delle colonne
-  // (le celle hanno data-columnid = id dell'intestazione).
+  // Tabella dei messaggi: intestazione «File» e (bacheca della scuola) «PRESA VISIONE», oppure
+  // (della classe) «LETTURA IN CLASSE» se visibile, nella stessa riga di intestazioni.
+  // Restituisce il tipo, gli elementi e gli id delle colonne (le celle hanno data-columnid =
+  // id dell'intestazione); pvId è la colonna della conferma (presa visione o lettura in classe).
   function findTable() {
-    if (!bachecaTitle()) return null;
     const headers = [...document.querySelectorAll('.x-column-header')].filter(shown);
-    for (const fileHeader of headers.filter(h => headerText(h) === 'FILE')) {
-      const ct = fileHeader.closest('.x-grid-header-ct') || fileHeader.parentElement;
-      const pvHeader = headers.find(h => h !== fileHeader && ct.contains(h) && headerText(h) === 'PRESAVISIONE');
-      if (!pvHeader) continue;
-      const grid = fileHeader.closest('.x-grid') || fileHeader.closest('.x-panel');
-      if (!grid) continue;
-      const other = text => headers.find(h => ct.contains(h) && headerText(h) === text);   // per il ripiego senza ponte
-      return { grid, fileHeader, pvHeader, fileId: fileHeader.id, pvId: pvHeader.id,
-        msgId: (other('MESSAGGIO') || {}).id || '', dataId: (other('DATA') || {}).id || '' };
+    for (const b of BACHECHE) {
+      if (!bachecaTitle(b)) continue;
+      for (const fileHeader of headers.filter(h => headerText(h) === 'FILE')) {
+        const ct = fileHeader.closest('.x-grid-header-ct') || fileHeader.parentElement;
+        const inCt = h => h !== fileHeader && ct.contains(h);
+        const pvHeader = headers.find(h => inCt(h) && headerText(h) === b.conferma) || null;
+        if (!pvHeader && b.serveColonna) continue;
+        const grid = fileHeader.closest('.x-grid') || fileHeader.closest('.x-panel');
+        if (!grid) continue;
+        const other = text => headers.find(h => ct.contains(h) && headerText(h) === text);   // per il ripiego senza ponte
+        return { tipo: b.tipo, grid, fileHeader, pvHeader, fileId: fileHeader.id, pvId: pvHeader ? pvHeader.id : '',
+          vietate: headers.filter(h => inCt(h) && VIETATE.includes(headerText(h))).map(h => h.id),
+          msgId: (other('MESSAGGIO') || {}).id || '', dataId: (other('DATA') || {}).id || '' };
+      }
     }
     return null;
   }
+  const nomeElenco = t => t && t.tipo === 'classe' ? 'Messaggi bacheca da leggere in classe' : 'Messaggi Bacheca';
 
   function rowOf(t, index) {
     return t.grid.querySelector(`[data-recordindex="${index}"]`);
@@ -115,9 +139,9 @@ var ArgoBacheca = (() => {
     return row ? row.querySelector(`td[data-columnid="${CSS.escape(columnId)}"]`) : null;
   }
 
-  // Stato della presa visione dalla riga disegnata (se il ponte non risponde).
+  // Stato della presa visione (o della lettura in classe) dalla riga disegnata (se il ponte non risponde).
   function rowState(t, row) {
-    const pv = cellOf(row, t.pvId);
+    const pv = t.pvId ? cellOf(row, t.pvId) : null;
     const file = cellOf(row, t.fileId);
     return {
       pv: Boolean(pv && pv.querySelector('[class*="icon-presa-visione"]')),
@@ -127,21 +151,23 @@ var ArgoBacheca = (() => {
   }
 
   // ------------------------------------------------------------------
-  // Clic: solo sugli elementi previsti, MAI sulla presa visione
+  // Clic: solo sugli elementi previsti, MAI sulla presa visione né sulla lettura in classe
   // ------------------------------------------------------------------
 
+  // (le icone della lettura in classe sono le stesse della presa visione: icon-presa-visione)
   function isPresaVisione(el, t) {
     if (!el) return true;
     if (el.matches('[class*="presa-visione"]') || el.querySelector('[class*="presa-visione"]')) return true;
-    if (t && t.pvId && el.closest(`td[data-columnid="${CSS.escape(t.pvId)}"]`)) return true;
+    const vietate = t ? [t.pvId, ...(t.vietate || [])].filter(Boolean) : [];
+    if (vietate.some(id => el.closest(`td[data-columnid="${CSS.escape(id)}"]`))) return true;
     const qtip = (el.closest('td') || el).getAttribute('data-qtip') || '';
-    return /conferma\s+presa\s+visione/i.test(qtip);
+    return /conferma\s+(presa\s+visione|lettura\s+in\s+classe)/i.test(qtip);
   }
 
   // `expected(el)` dice se è proprio l'elemento da cliccare (colonna giusta, voce di menu giusta).
   function clickSafe(el, t, expected) {
     if (!el || !el.isConnected || isPresaVisione(el, t) || !expected(el)) {
-      throw new Error('per sicurezza non clicco: l\'elemento non è quello atteso (la presa visione non la tocco mai)');
+      throw new Error('per sicurezza non clicco: l\'elemento non è quello atteso (la presa visione e la lettura in classe non le tocco mai)');
     }
     const r = el.getBoundingClientRect();
     const opts = { bubbles: true, cancelable: true, composed: true, view: window, button: 0,
@@ -194,8 +220,11 @@ var ArgoBacheca = (() => {
   }
 
   async function vaiAiMessaggi(step) {
-    if (findTable()) {
-      step('Sei già nei Messaggi Bacheca: resto in questa schermata.');
+    const qui = findTable();
+    if (qui) {
+      // Bacheca della classe: i file si aprono lì, senza andare nei Messaggi Bacheca della scuola.
+      step(qui.tipo === 'classe' ? 'Sei nella bacheca della classe («Messaggi bacheca da leggere in classe»): apro i file qui, ' +
+        'senza andare nei Messaggi Bacheca della scuola.' : 'Sei già nei Messaggi Bacheca: resto in questa schermata.');
       return;
     }
     if (editingLesson()) {
@@ -251,10 +280,10 @@ var ArgoBacheca = (() => {
       const n = info.ok ? info.messaggi.length : t.grid.querySelectorAll('[data-recordindex]').length;
       same = n === last ? same + 1 : 0;
       last = n;
-      return same >= 1 ? { n } : null;
+      return same >= 1 ? { n, t } : null;
     }, WAIT_LIST_MS, 300);
-    if (!ok) fail(`Dopo ${WAIT_LIST_MS / 1000} secondi DidUP sta ancora caricando i Messaggi Bacheca: riprova tra poco.`);
-    step(`Messaggi Bacheca: ${ok.n === 1 ? '1 messaggio' : `${ok.n} messaggi`} nell'elenco.`);
+    if (!ok) fail(`Dopo ${WAIT_LIST_MS / 1000} secondi DidUP sta ancora caricando i messaggi della bacheca: riprova tra poco.`);
+    step(`${nomeElenco(ok.t)}: ${ok.n === 1 ? '1 messaggio' : `${ok.n} messaggi`} nell'elenco.`);
   }
 
   // ------------------------------------------------------------------
@@ -285,7 +314,7 @@ var ArgoBacheca = (() => {
     return null;
   }
 
-  // «Indietro» dell'elenco degli allegati (non quello dei Messaggi Bacheca, che esce dalla bacheca).
+  // «Indietro» dell'elenco degli allegati (non quello dell'elenco dei messaggi, che esce dalla bacheca).
   function backButton(a) {
     if (a.backId) {
       const el = document.getElementById(a.backId);
@@ -303,7 +332,7 @@ var ArgoBacheca = (() => {
     if (!back) throw new Error('non trovo il pulsante «Indietro» dell\'elenco degli allegati');
     const viewEl = a.viewId ? document.getElementById(a.viewId) : null;
     clickSafe(back, null, el => !viewEl || viewEl.contains(el));
-    step('Clic su «Indietro»: torno ai Messaggi Bacheca.');
+    step('Clic su «Indietro» dell\'elenco degli allegati: torno all\'elenco dei messaggi.');
     return Boolean(await waitFor(() => findTable(), 8000));
   }
 
@@ -319,12 +348,12 @@ var ArgoBacheca = (() => {
   // Apre il primo file del messaggio `m` (riga `m.index` della tabella).
   async function apriPrimoFile(m, step) {
     let t = findTable();
-    if (!t) throw new Error('la tabella dei Messaggi Bacheca non è più visibile');
+    if (!t) throw new Error('la tabella dei messaggi non è più visibile');
     await bridge('bachecaMostra', { index: m.index });
     const row = await waitFor(() => { t = findTable(); return t && rowOf(t, m.index); }, 5000);
     if (!row) throw new Error('non trovo la riga del messaggio nella tabella');
     const st = rowState(t, row);
-    if (st.pvFatta) return { skipped: 'presa visione già fatta' };
+    if (st.pvFatta) return { skipped: t.tipo === 'classe' ? 'lettura in classe già confermata' : 'presa visione già fatta' };
     if (!st.fileLink) return { skipped: 'nessun file nella colonna «File»' };
 
     await bridge('cattura', { on: true, ms: 25000 });
@@ -365,45 +394,56 @@ var ArgoBacheca = (() => {
     if (aperto) step('File aperto in una nuova scheda (in secondo piano).');
     else if (url) step('Non sono riuscito ad aprire la nuova scheda del file.', 'warn');
     else step('DidUP non ha aperto il file (nessuna risposta dal server).', 'warn');
-    if (!await backToList(step)) throw new Error('non riesco a tornare alla tabella dei Messaggi Bacheca');
+    if (!await backToList(step)) throw new Error('non riesco a tornare alla tabella dei messaggi');
     return { aperto, nome };
   }
 
   async function lavora(step, ask) {
-    step('Cerco i messaggi con la presa visione ancora da fare (occhio rosso nella colonna «PRESA VISIONE»).');
     const t = findTable();
-    if (!t) fail('Non trovo la tabella dei Messaggi Bacheca con le colonne «File» e «PRESA VISIONE».');
+    if (!t) fail('Non trovo la tabella dei messaggi della bacheca (colonna «File»).');
+    const classe = t.tipo === 'classe';
+    step(classe ? 'Cerco i messaggi da leggere in classe non ancora confermati (occhio rosso nella colonna «LETTURA IN CLASSE»).'
+      : 'Cerco i messaggi con la presa visione ancora da fare (occhio rosso nella colonna «PRESA VISIONE»).');
+    // bacheca della scuola: presa visione richiesta e non fatta; della classe: lettura in classe da confermare
+    const daFare = m => classe ? m.lc && !m.lcFatta : m.pv && !m.pvFatta;
     let messaggi;
     const info = await bridge('bachecaInfo');
     if (info.ok) {
-      messaggi = info.messaggi.filter(m => m.pv && !m.pvFatta);
+      messaggi = info.messaggi.filter(daFare);
     } else {
       // ripiego: solo le righe disegnate nella pagina
+      if (!t.pvId) {
+        fail('Non riesco a leggere i dati dei messaggi e la colonna «LETTURA IN CLASSE» non è visibile (DidUP la mostra ' +
+          'se apri la bacheca dal giornale di classe, pulsante «Messaggi da leggere in classe»): non so quali messaggi sono da leggere.');
+      }
       step('Leggo i messaggi dalla tabella visibile.', 'warn');
       const cellText = (row, id) => { const c = id && cellOf(row, id); return c ? txt(c) : ''; };
       messaggi = [...t.grid.querySelectorAll('[data-recordindex]')].map(row => {
         const st = rowState(t, row);
         const testo = cellText(row, t.msgId) || [...row.querySelectorAll('td')].map(txt).filter(Boolean).join(' · ');
-        return { index: Number(row.dataset.recordindex), pv: st.pv, pvFatta: st.pvFatta, numAllegati: st.fileLink ? 1 : 0,
-          aperto: false, oggetto: testo.slice(0, 90), data: cellText(row, t.dataId) };
-      }).filter(m => m.pv && !m.pvFatta);
+        return { index: Number(row.dataset.recordindex), pv: st.pv, pvFatta: st.pvFatta, lc: st.pv, lcFatta: st.pvFatta,
+          numAllegati: st.fileLink ? 1 : 0, aperto: false, oggetto: testo.slice(0, 90), data: cellText(row, t.dataId) };
+      }).filter(daFare);
     }
     const label = m => `«${m.oggetto || 'messaggio senza testo'}»${m.data ? ` (${m.data})` : ''}`;
     const senzaFile = messaggi.filter(m => !m.numAllegati);
     const giaAperti = messaggi.filter(m => m.numAllegati && m.aperto);
     const daAprire = messaggi.filter(m => m.numAllegati && !m.aperto);
     if (!messaggi.length) {
-      return { ok: true, summary: 'Nessun messaggio con la presa visione da fare: non c\'è nessun file da aprire.' };
+      return { ok: true, summary: classe ? 'Nessun messaggio da leggere in classe: non c\'è nessun file da aprire.'
+        : 'Nessun messaggio con la presa visione da fare: non c\'è nessun file da aprire.' };
     }
-    step(`Presa visione da fare: ${messaggi.length} messaggi` +
-      (senzaFile.length ? `, ${senzaFile.length} senza file (la presa visione si può fare subito)` : '') +
+    step(`${classe ? 'Da leggere in classe' : 'Presa visione da fare'}: ${messaggi.length} messaggi` +
+      (senzaFile.length ? `, ${senzaFile.length} senza file${classe ? '' : ' (la presa visione si può fare subito)'}` : '') +
       (giaAperti.length ? `, ${giaAperti.length} con il file già aperto` : '') + '.');
     if (!daAprire.length) {
-      return { ok: true, summary: 'Nessun file da aprire: puoi fare tu la presa visione dei messaggi con l\'occhio rosso.' };
+      return { ok: true, summary: classe ? 'Nessun file da aprire: i messaggi da leggere in classe sono senza file o con il file già aperto.'
+        : 'Nessun file da aprire: puoi fare tu la presa visione dei messaggi con l\'occhio rosso.' };
     }
     const elenco = daAprire.slice(0, 8).map(label).join('\n') + (daAprire.length > 8 ? `\n… e altri ${daAprire.length - 8}` : '');
     const ok = await ask(`Apro il primo file di ${daAprire.length === 1 ? 'questo messaggio' : `questi ${daAprire.length} messaggi`}?\n${elenco}\n` +
-      'I file si aprono in nuove schede, in secondo piano. La presa visione NON la faccio io: la confermi tu.',
+      'I file si aprono in nuove schede, in secondo piano. ' +
+      (classe ? 'La lettura in classe NON la confermo io: la confermi tu.' : 'La presa visione NON la faccio io: la confermi tu.'),
       { confirmLabel: 'Apri i file', cancelLabel: 'Annulla' });
     if (!ok) {
       step('Annullato: non ho aperto nessun file.', 'warn');
@@ -422,11 +462,14 @@ var ArgoBacheca = (() => {
         problemi.push(label(m));
         step(`Errore: ${err.message}.`, 'warn');
         if (!findTable() && !await backToList(step).catch(() => false)) {
-          fail('Non riesco a tornare ai Messaggi Bacheca: mi fermo.');
+          fail(`Non riesco a tornare all'elenco dei ${nomeElenco(t)}: mi fermo.`);
         }
       }
     }
-    const fine = 'Ora fai tu la presa visione: clicca l\'occhio rosso di ogni messaggio (l\'estensione non lo fa mai).';
+    const fine = classe
+      ? 'Dopo averli letti in classe, conferma tu la lettura: clicca l\'occhio rosso nella colonna «LETTURA IN CLASSE» (l\'estensione non lo fa mai).' +
+        (t.pvId ? '' : ' Aperta dalla Home, DidUP non mostra quella colonna: la trovi aprendo la bacheca dal giornale di classe (pulsante «Messaggi da leggere in classe»).')
+      : 'Ora fai tu la presa visione: clicca l\'occhio rosso di ogni messaggio (l\'estensione non lo fa mai).';
     if (problemi.length) {
       fail(`File non aperti per: ${problemi.join(' · ')}. Aprili a mano dalla colonna «File».`);
     }
