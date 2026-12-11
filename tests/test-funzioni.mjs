@@ -6,7 +6,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { prepareMockExtension, workDir, killOnExit, DISCLAIMER_OK, CHROME as CHROME_BIN } from './lib/prepare.mjs';
+import { prepareMockExtension, workDir, killOnExit, DISCLAIMER_OK, DISCLAIMER_VERSION, CHROME as CHROME_BIN } from './lib/prepare.mjs';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const EXT = prepareMockExtension();
@@ -18,7 +18,7 @@ const IDPS = ['intesigroup', 'namirialid', 'sielteid', 'arubaid', 'etnaid', 'spi
 
 // ---------------- finto server ----------------
 const stats = {};
-function resetStats() { Object.assign(stats, { eidPosts: [], remember: [], idp: [], identity: [], pings: 0, pingHeaders: null, expire: false, loggedIn: false }); }
+function resetStats() { Object.assign(stats, { eidPosts: [], remember: [], idp: [], identity: [], pings: 0, pingHeaders: null, expire: false, loggedIn: false, cie: [] }); }
 resetStats();
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml' };
 const scripts = list => list.map(f => `<script src="/ext/${f}"></script>`).join('');
@@ -75,7 +75,7 @@ const server = http.createServer(async (req, res) => {
   }
   if (p === '/voti/') {
     if (!stats.loggedIn) { res.writeHead(302, { location: '/auth/sso/login/?login_challenge=abc' }); return res.end(); }
-    return html(res, REGISTRO + scripts(['page-bridge.js', 'mock-chrome.js', 'settings.js', 'content-common.js', 'login.js', 'sessione.js', 'argomenti.js', 'azioni.js', 'toolbar.js']));
+    return html(res, REGISTRO + scripts(['page-bridge.js', 'mock-chrome.js', 'settings.js', 'content-common.js', 'login.js', 'sessione.js', 'argomenti.js', 'azioni.js', 'toolbar.js', 'bacheca.js']));
   }
   if (p === '/auth/sso/login/') {
     return html(res, `
@@ -115,6 +115,23 @@ const server = http.createServer(async (req, res) => {
   if (p === '/voti/pre') {
     return html(res, `<h1>DidUP in avvio</h1><script>window.Ext = { getCmp: () => null, Ajax: { getDefaultHeaders: () => ({ Accept: 'application/json' }) } }; window.getUrlBase = () => '/api/';</script>` +
       scripts(['page-bridge.js', 'mock-chrome.js', 'settings.js', 'content-common.js', 'login.js']));
+  }
+  // CIE (idserver.servizicie.interno.gov.it): pagina del QR code e pagina «Prosegui» dopo l'autenticazione
+  if (p === '/idp/login/livello2') {
+    return html(res, `<h1>Entra con CIE</h1><div class="qr" style="width:160px;height:160px;background:#000"></div>` + scripts(['mock-chrome.js', 'settings.js', 'content-common.js', 'cie.js']));
+  }
+  if (p === '/idp/profile/SAML2/POST/SSO') {
+    if (req.method === 'POST') {
+      const body = new URLSearchParams(await readBody(req));
+      stats.cie.push(body.has('_eventId_proceed') ? 'prosegui' : body.has('_eventId_cancel') ? 'annulla' : 'altro');
+      res.writeHead(302, { location: '/__blank' });
+      return res.end();
+    }
+    return html(res, `<h2>Il servizio https://spid.pubblica.istruzione.it richiede l'accesso ai seguenti dati</h2>
+      <form method="post" action="/idp/profile/SAML2/POST/SSO?execution=${url.searchParams.get('execution')}">
+        <ul><li>Nome</li><li>Cognome</li><li>Codice fiscale</li></ul>
+        <button type="submit" name="_eventId_cancel" value="x">Annulla</button>
+        <button type="submit" name="_eventId_proceed" value="x">Prosegui</button></form>` + scripts(['mock-chrome.js', 'settings.js', 'content-common.js', 'cie.js']));
   }
   if (p === '/__blank') return html(res, '');
   if (p === '/__identity') { stats.identity.push(url.searchParams.get('c')); res.writeHead(204); return res.end(); }
@@ -215,11 +232,11 @@ await evaluate(`await chrome.storage.local.set({ disclaimer: ${JSON.stringify(DI
 await sleep(2500);
 check(stats.eidPosts[0] === 'SG18328' && stats.idp[0] === 'posteid', 'avvertenze accettate con la pagina di accesso aperta: l\'accesso automatico parte subito');
 resetStats();
-await setStore({ ...base, disclaimer: { accepted: false, version: 1, at: 1 } });
+await setStore({ ...base, disclaimer: { accepted: false, version: DISCLAIMER_VERSION, at: 1 } });
 await navigate(`${BASE}/voti/`, 2500);
 check(stats.eidPosts.length === 0 && !(await toast()), 'avvertenze rifiutate: nessuna azione e nessun avviso nelle pagine di Argo');
 resetStats();
-await setStore({ ...base, disclaimer: { accepted: true, version: 0, at: 1 } });
+await setStore({ ...base, disclaimer: { accepted: true, version: DISCLAIMER_VERSION - 1, at: 1 } });   // es. accettate nella 1.3.x
 await navigate(`${BASE}/voti/`, 2500);
 check(stats.eidPosts.length === 0, 'accettazione di una versione precedente delle avvertenze: va rinnovata, l\'estensione resta ferma');
 
@@ -253,6 +270,31 @@ resetStats();
 await setStore({ ...base, loginMethod: 'cie' });
 await navigate(`${BASE}/voti/`, 2500);
 check(stats.idp[0] === 'cie', 'metodo CIE: clic su "Entra con CIE"');
+
+// CIE: dopo il QR code, «Prosegui» premuto in automatico (1.4.0)
+const CIE_QR = (sp = 'https://spid.pubblica.istruzione.it') => `${BASE}/idp/login/livello2?opId=IAM_test&level=2&SPName=${encodeURIComponent(sp)}&value=e1s2`;
+const CIE_SSO = `${BASE}/idp/profile/SAML2/POST/SSO?execution=e1s4`;
+async function cieCase(store, sp) {
+  resetStats();
+  await setStore({ ...base, loginMethod: 'cie', loginFlow: { startedAt: Date.now(), stage: 'idp' }, ...store }, 'sessionStorage.clear();');
+  await navigate(CIE_QR(sp), 400);
+  await navigate(CIE_SSO, 1800);
+  return stats.cie.slice();
+}
+let cie = await cieCase({});
+check(cie.join() === 'prosegui', 'CIE: dopo l\'autenticazione (pagina …/SAML2/POST/SSO?execution=e1s4) preme «Prosegui», mai «Annulla»', cie.join());
+await navigate(CIE_SSO, 1800);
+check(stats.cie.join() === 'prosegui', '…una volta sola: se la stessa pagina si ripresenta subito non lo ripreme', stats.cie.join());
+cie = await cieCase({ cieProsegui: false });
+check(cie.length === 0, 'opzione «Clicca in automatico sul tasto "Prosegui"…» spenta: nessun clic', cie.join());
+cie = await cieCase({ loginMethod: 'spid' });
+check(cie.length === 0, 'metodo SPID nelle impostazioni: la pagina della CIE non viene toccata', cie.join());
+cie = await cieCase({ loginFlow: null });
+check(cie.length === 0, 'accesso con CIE non partito da Argo: nessun clic', cie.join());
+cie = await cieCase({}, 'https://servizi.altroente.example');
+check(cie.length === 0, 'CIE per un altro servizio (SPName diverso dal Ministero dell\'Istruzione): nessun clic', cie.join());
+cie = await cieCase({ disclaimer: null });
+check(cie.length === 0, 'avvertenze non accettate: nessun clic', cie.join());
 
 // Provider non scelto: apre il menu SPID e si ferma
 resetStats();
@@ -344,6 +386,8 @@ r = await inPage({ expires_at: expAt, expired: false }, `document.querySelector(
 check(r.state === 'ok' && !r.busy, 'finestra chiusa: si può ricaricare', JSON.stringify(r));
 r = await inPage({ expires_at: expAt, expired: false }, `document.documentElement.dataset.argoBoosterBusy = 'firma';`);
 check(/Firma ora o Appello/.test(r.busy || ''), 'Firma ora al lavoro: non si ricarica', JSON.stringify(r));
+r = await inPage({ expires_at: expAt, expired: false }, `document.documentElement.dataset.argoBoosterBusy = 'bacheca';`);
+check(/Messaggi Bacheca/.test(r.busy || ''), 'apertura dei file della Bacheca al lavoro: non si ricarica', JSON.stringify(r));
 r = await inPage({ expires_at: expAt - 3000, expired: true }, `delete document.documentElement.dataset.argoBoosterBusy;`);
 check(r.state === 'expired' && r.why === 'token' && !r.busy, 'token scaduto: sessione scaduta (causa: token)', JSON.stringify(r));
 r = await inPage({ expires_at: expAt, expired: false }, `const mb = document.createElement('div'); mb.className = 'x-window x-message-box'; mb.id = 'mbx';
@@ -493,7 +537,7 @@ check(calls.filter(c => c[0] === 'openOptionsPage').length === 2 && !calls.some(
   'avvertenze non accettate: il clic sull\'icona e l\'aggiornamento aprono le impostazioni; nessun accesso, nessun controllo né ricarica delle schede', JSON.stringify(calls.map(c => c[0])));
 check(calls.some(c => c[0] === 'action.setBadgeText' && c[1].text === '!') && calls.some(c => c[0] === 'action.setTitle' && /leggi e accetta le avvertenze/.test(c[1].title)),
   '…e l\'icona lo segnala (badge «!» e descrizione)');
-await evaluate(`await chrome.storage.local.set({ disclaimer: { accepted: false, version: 1, at: 1 } }); window.__calls = [];
+await evaluate(`await chrome.storage.local.set({ disclaimer: { accepted: false, version: ${DISCLAIMER_VERSION}, at: 1 } }); window.__calls = [];
   for (const fn of window.__listeners['runtime.onInstalled']) await fn({ reason: 'update' });
   await window.__listeners['action.onClicked'][0]({ id: 3, url: undefined });`);
 calls = await evaluate(`return window.__calls`);
@@ -653,14 +697,35 @@ await setStore({ codiceScuola: 'SG18328' });
 await navigate(`${BASE}/ext/options.html`, 600);
 check(await evaluate(`return document.getElementById('spidProvider').options.length`) === 13, 'elenco dei 12 provider SPID + "scelgo ogni volta"');
 await evaluate(`const sel = document.getElementById('spidProvider'); sel.value = 'arubaid'; sel.dispatchEvent(new Event('change'));`);
+// Riquadro sotto «Entro con» (1.4.4): stessa altezza con SPID e con CIE, freccetta sotto il metodo scelto.
+const metodo = `(() => { const p = document.querySelector('.method-panel'), pr = p.getBoundingClientRect();
+  const seg = document.querySelector('input[name=loginMethod]:checked + span').getBoundingClientRect();
+  const caret = parseFloat(getComputedStyle(p, '::before').left) + 5;
+  return { h: Math.round(pr.height), caretOk: Math.abs(pr.left + caret - (seg.left + seg.width / 2)) < 2 }; })()`;
+const conSpid = await evaluate(`return ${metodo}`);
 await evaluate(`document.querySelector('input[name=loginMethod][value=cie]').click();`);
-await sleep(150);
+await sleep(300);
+const conCie = await evaluate(`return ${metodo}`);
+check(conSpid.caretOk && conCie.caretOk && conSpid.h === conCie.h && conSpid.h > 40,
+  `riquadro del metodo: stessa altezza con SPID e CIE (${conSpid.h}/${conCie.h} px), freccetta sotto il metodo scelto`);
+check(await evaluate(`return document.getElementById('cieProsegui').classList.contains('switch') && document.getElementById('spid-provider-field').inert && !document.getElementById('cie-prosegui-field').inert`),
+  'con CIE: «Prosegui» è un interruttore; l\'opzione SPID è inerte');
 s = await store();
 check(s.spidProvider === 'arubaid' && s.loginMethod === 'cie' && await evaluate(`return document.getElementById('spidProvider').disabled`), 'metodo CIE salvato, provider disattivato');
+// L'opzione del metodo non scelto resta nel riquadro ma invisibile (visibility: hidden, dalla 1.4.4): conta anche quella.
+const vis = id => `(() => { const e = document.getElementById('${id}'), r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && e.checkVisibility({ visibilityProperty: true }); })()`;
+check(await evaluate(`return !${vis('spid-provider-field')} && ${vis('cie-prosegui-field')} && document.getElementById('cieProsegui').checked`),
+  'con CIE: «Provider SPID» nascosto, si vede l\'interruttore «Clicca in automatico sul tasto "Prosegui"…» (acceso di default)');
+await shot('19b-impostazioni-cie', `const r = document.getElementById('sec-scuola').getBoundingClientRect()`);
+await evaluate(`document.getElementById('cieProsegui').click();`);
+await sleep(150);
+check((await store()).cieProsegui === false, 'interruttore «Prosegui» spento: salvato');
+await evaluate(`document.getElementById('cieProsegui').click();`);
 await evaluate(`document.querySelector('input[name=loginMethod][value=spid]').click(); document.getElementById('autoLogin').click();`);
 await sleep(150);
 s = await store();
 check(s.loginMethod === 'spid' && s.autoLogin === false, 'SPID + accesso automatico disattivato salvati');
+check(await evaluate(`return ${vis('spid-provider-field')} && !${vis('cie-prosegui-field')}`), 'con SPID: si vede «Provider SPID», l\'interruttore della CIE no');
 await evaluate(`document.getElementById('autoLogin').click();`);
 await sleep(150);
 await shot('19-impostazioni-accesso', `const r = document.getElementById('sec-scuola').getBoundingClientRect()`);

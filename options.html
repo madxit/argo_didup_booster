@@ -59,14 +59,16 @@
     <!-- ============ SCUOLA E ACCESSO ============ -->
     <section class="card" id="sec-scuola">
       <h2>🏫 Scuola e accesso</h2>
-      <div class="grid-2">
+
+      <!-- Scuola e docente: tre campi della stessa larghezza su una riga. -->
+      <div class="identity">
         <div class="field">
           <label for="codiceScuola">Codice scuola Argo <span class="req">*</span></label>
           <input id="codiceScuola" class="mono" autocomplete="off" spellcheck="false" maxlength="16" placeholder="es. SG12345">
           <p class="hint">Il codice che inserisci nella pagina di accesso di Argo, prima dell'accesso con SPID o CIE.</p>
           <p class="error" id="codiceScuola-error" hidden></p>
         </div>
-        <div class="field">
+        <div class="field names">
           <div class="name-pair">
             <div>
               <label for="docenteCognome">Cognome del docente <span class="req">*</span></label>
@@ -82,41 +84,59 @@
         </div>
       </div>
 
-      <div class="grid-2">
-        <fieldset class="field">
-          <legend>Entro con</legend>
-          <div class="segmented" role="radiogroup">
-            <label><input type="radio" name="loginMethod" value="spid"><span>SPID</span></label>
-            <label><input type="radio" name="loginMethod" value="cie"><span>CIE</span></label>
-          </div>
-        </fieldset>
-        <div class="field" id="spid-provider-field">
-          <label for="spidProvider">Provider SPID</label>
-          <select id="spidProvider"></select>
-          <p class="hint">Lo stesso che scegli nella pagina del Ministero (eid.istruzione.it).</p>
+      <hr class="sep">
+
+      <!-- Metodo di accesso: sotto il selettore SPID/CIE un riquadro (la freccetta indica il metodo scelto)
+           con l'opzione di quel metodo. Le due opzioni stanno una sopra l'altra: cambiando metodo l'altezza
+           non cambia. Quella del metodo non scelto ha la classe «off» (invisibile e inerte, vedi
+           updateProviderField). -->
+      <fieldset class="field login-method">
+        <legend>Entro con</legend>
+        <div class="segmented" role="radiogroup" aria-label="Entro con">
+          <label><input type="radio" name="loginMethod" value="spid"><span>SPID</span></label>
+          <label><input type="radio" name="loginMethod" value="cie"><span>CIE</span></label>
         </div>
+        <div class="method-panel">
+          <div class="method-option" id="spid-provider-field">
+            <div class="method-option-head">
+              <label for="spidProvider">Provider SPID</label>
+              <select id="spidProvider"></select>
+            </div>
+            <p class="hint">Lo stesso che scegli nella pagina del Ministero (eid.istruzione.it).</p>
+          </div>
+          <div class="method-option off" id="cie-prosegui-field" inert>
+            <label class="setting">
+              <input type="checkbox" id="cieProsegui" class="switch">
+              <span class="setting-text"><strong>Clicca in automatico sul tasto "Prosegui" una volta autenticati con CIE</strong>
+                <small>Dopo che hai inquadrato il QR code con l'app CieID, la pagina della CIE chiede di premere
+                  «Prosegui»: lo fa l'estensione, solo se l'accesso è partito da Argo.</small></span>
+            </label>
+          </div>
+        </div>
+      </fieldset>
+
+      <!-- Interruttori: titolo breve e, sotto, la spiegazione. -->
+      <div class="settings-list">
+        <label class="setting">
+          <input type="checkbox" id="autoLogin" class="switch">
+          <span class="setting-text"><strong>Accesso automatico</strong>
+            <small>L'accesso parte appena si apre la pagina di accesso di Argo. Spento, parte solo con un clic
+              sull'icona dell'estensione.</small></span>
+        </label>
+        <label class="setting">
+          <input type="checkbox" id="ricordami" class="switch">
+          <span class="setting-text"><strong>Spunta «Ricordami»</strong>
+            <small>La casella della pagina di accesso di Argo: così Argo rinnova da solo l'accesso al registro, invece di
+              chiederti di nuovo SPID o CIE dopo circa un'ora. <b>Non attivarlo su un computer usato anche da altri</b>
+              (per esempio il PC dell'aula).</small></span>
+        </label>
       </div>
 
-      <label class="switch-row">
-        <input type="checkbox" id="autoLogin" class="switch">
-        <span>Accesso automatico quando si apre la pagina di accesso di Argo</span>
-      </label>
-      <label class="switch-row">
-        <input type="checkbox" id="ricordami" class="switch">
-        <span>Spunta «Ricordami» nella pagina di accesso di Argo</span>
-      </label>
-      <p class="hint">
-        Con «Ricordami» Argo rinnova da solo l'accesso al registro: senza, dopo circa un'ora chiede di nuovo SPID o CIE
-        (è quello che dice anche il messaggio «Sessione scaduta» di DidUP). Come scrive Argo nella pagina di accesso,
-        con «Ricordami» «non dovrai più autenticarti su questo dispositivo». <strong>Non attivarlo su un computer usato
-        anche da altri</strong> (per esempio il PC dell'aula).
-      </p>
-      <p class="hint">
-        Un clic sull'icona dell'estensione (da qualsiasi scheda) apre Argo, compila il codice scuola,
-        preme "SPID - CIE - EIDAS" e sceglie il provider o la CIE: a te resta solo l'autenticazione con
-        l'app del provider o la CIE. Se il registro è già aperto lo mostra; se la sessione è scaduta
-        rifà l'accesso. Se sei già nel registro e la sessione è valida, l'icona apre queste impostazioni.
-        Firma e Appello sono pulsanti nella barra in alto del registro (vedi «Funzioni nel registro»).
+      <p class="section-note">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M8 7.2v3.8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="8" cy="4.9" r=".9" fill="currentColor"/></svg>
+        <span>Un clic sull'icona dell'estensione, da qualsiasi scheda, apre Argo e fa l'accesso: a te resta solo
+          l'autenticazione con l'app SPID o con la CIE. Se il registro è già aperto lo mostra (e rifà l'accesso se la
+          sessione è scaduta); se la sessione è valida, l'icona apre queste impostazioni.</span>
       </p>
     </section>
 
@@ -176,6 +196,25 @@
           <span class="feature-text"><strong>Argomenti e compiti</strong>
             <small>Pulsante nella modifica della lezione: inserisce i tuoi argomenti e compiti (sezione «Discipline» più sotto).</small></span>
         </label>
+        <label class="feature">
+          <input type="checkbox" id="showBacheca" class="switch">
+          <span class="feature-icon" id="fi-bacheca"></span>
+          <span class="feature-text"><strong>Apri file dei messaggi (Bacheca)</strong>
+            <small>Pulsante nella barra in alto, a destra di Appello: apre i Messaggi Bacheca dal menu (Bacheca → Messaggi
+              da leggere) e poi il primo file di ogni messaggio con la presa visione ancora da fare. Nella bacheca
+              della classe apre i file lì.</small></span>
+        </label>
+      </div>
+      <div class="banner banner-info" id="bacheca-info">
+        <strong>La presa visione la fai sempre tu.</strong> L'estensione non clicca mai l'occhio della colonna
+        «PRESA VISIONE» e non conferma niente al posto tuo. Per i messaggi con l'occhio rosso (presa visione da fare)
+        DidUP chiede di aprire almeno un file prima della presa visione. Il pulsante, da qualsiasi schermata del
+        registro, clicca nel menu a sinistra «Bacheca → Messaggi da leggere», poi apre il primo file di ciascun
+        messaggio, in una nuova scheda in secondo piano, e torna ogni volta all'elenco. Così, per i messaggi che non ti
+        riguardano direttamente, ti resta solo da cliccare l'occhio rosso. Prima di aprire i file ti mostra l'elenco e
+        chiede conferma; i passi compaiono nel pannello sotto il pulsante. Se sei nella bacheca della classe
+        («Messaggi bacheca da leggere in classe») resta lì e apre i file dei messaggi da leggere in classe: anche la
+        conferma della lettura in classe la fai sempre tu.
       </div>
       <h3 class="subhead">Guida</h3>
       <p class="hint">
@@ -183,9 +222,11 @@
         essere stata mostrata la casella si spegne da sola: spuntala per rivederla.
       </p>
       <label class="check-row"><input type="checkbox" id="guidaPulsanti">
-        <span>Mostra la guida dei pulsanti <em>Firma ora</em> e <em>Appello</em> alla prossima apertura del registro</span></label>
+        <span>Mostra la guida dei pulsanti nella barra (<em>Firma ora</em>, <em>Appello</em>, <em>Apri file</em>) alla prossima apertura del registro</span></label>
       <label class="check-row"><input type="checkbox" id="guidaArgomenti">
         <span>Mostra la guida di <em>Argomenti e compiti</em> la prossima volta che modifichi una lezione</span></label>
+      <label class="check-row"><input type="checkbox" id="guidaBacheca">
+        <span>Mostra la guida del solo pulsante <em>Apri file</em> alla prossima apertura del registro</span></label>
     </section>
 
     <!-- ============ ASPETTO DEI PULSANTI ============ -->
@@ -360,8 +401,9 @@
       </p>
       <h3>2. Funziona «così com'è», senza alcuna garanzia</h3>
       <p>
-        L'estensione agisce sulle pagine del registro al posto tuo: preme pulsanti e compila campi basandosi su come
-        sono fatte oggi le pagine di Argo, che possono cambiare in qualsiasi momento e senza preavviso. Per questo
+        L'estensione agisce al posto tuo sulle pagine del registro e su quelle di accesso (Argo, Ministero
+        dell'Istruzione e, con la CIE, Ministero dell'Interno): preme pulsanti e compila campi basandosi su come
+        sono fatte oggi queste pagine, che possono cambiare in qualsiasi momento e senza preavviso. Per questo
         può smettere di funzionare, funzionare solo in parte o compiere un'azione diversa da quella prevista.
         Non viene data alcuna garanzia, espressa o implicita, di funzionamento, correttezza, continuità o idoneità
         a uno scopo particolare.
@@ -371,22 +413,33 @@
         Nei limiti massimi consentiti dalla legge, lo sviluppatore <strong>non risponde di errori, malfunzionamenti,
         interruzioni o danni di qualunque tipo</strong>, diretti o indiretti, che derivino dall'uso dell'estensione o
         dall'impossibilità di usarla. Per esempio: una firma mancante, doppia o messa sull'ora o sulla classe
-        sbagliata; un appello aperto sulla lezione sbagliata; argomenti o compiti inseriti in modo errato; una
-        sessione scaduta o dati non salvati; e ogni conseguenza che ne possa derivare, anche amministrativa o
+        sbagliata; un appello aperto sulla lezione sbagliata; argomenti o compiti inseriti in modo errato; file dei
+        messaggi della Bacheca aperti, non aperti o aperti per il messaggio sbagliato, o una presa visione che DidUP
+        non accetta; una sessione scaduta o dati non salvati; e ogni conseguenza che ne possa derivare, anche amministrativa o
         disciplinare. Usi l'estensione per tua libera scelta e <strong>a tuo esclusivo rischio</strong>.
       </p>
       <h3>4. La responsabilità del registro resta tua</h3>
       <p>
         Il registro elettronico è un documento ufficiale: ciò che vi risulta a tuo nome è sotto la tua
         responsabilità, anche quando il clic lo ha fatto l'estensione. <strong>Dopo ogni azione devi controllare che
-        il risultato sia quello giusto.</strong> Ogni volta che premi «Firma ora» o «Appello» si apre, in alto sotto
-        i pulsanti, un riquadro con l'elenco dei passi: che cosa è stato cliccato, che cosa non è stato trovato e
-        l'esito finale. Leggilo e verifica sempre nel registro; se qualcosa non torna, correggi a mano.
+        il risultato sia quello giusto.</strong> Ogni volta che premi un pulsante dell'estensione («Firma ora»,
+        «Firma ore di oggi», «Appello» o «Apri file» dei Messaggi Bacheca) si apre, sotto il pulsante, un riquadro
+        con l'elenco dei passi: che cosa è stato cliccato, che cosa non è stato trovato e l'esito finale. Leggilo e
+        verifica sempre nel registro; se qualcosa non torna, correggi a mano.
+      </p>
+      <p>
+        <strong>La presa visione dei messaggi della Bacheca la fai sempre e solo tu.</strong> Il pulsante «Apri file»
+        nella barra in alto apre i Messaggi Bacheca dal menu e poi soltanto il primo file dei messaggi con la presa
+        visione ancora da fare: l'estensione non clicca mai la colonna «PRESA VISIONE» e non conferma nulla al posto tuo. Confermare la
+        presa visione significa dichiarare di aver preso conoscenza del messaggio: prima di farlo leggi i messaggi
+        e i file che ti riguardano. Della conferma rispondi solo tu.
       </p>
       <h3>5. Accesso, sessione e dati</h3>
       <p>
         L'estensione non conosce e non salva le tue credenziali SPID o CIE: l'autenticazione la fai sempre tu.
-        Le impostazioni restano nel tuo browser e non vengono inviate allo sviluppatore né ad altri. Le funzioni
+        Con la CIE, se l'opzione è attiva, preme soltanto «Prosegui» nella pagina del Ministero dell'Interno dopo
+        che ti sei autenticato con il QR code. I file della Bacheca si aprono in nuove schede del browser: se il
+        computer è condiviso, chiudile quando hai finito. Le impostazioni restano nel tuo browser e non vengono inviate allo sviluppatore né ad altri. Le funzioni
         «Ricordami» e «Mantieni attiva la sessione» lasciano il registro aperto più a lungo: su un computer usato
         anche da altre persone (per esempio quello dell'aula) vanno spente, ed è tua cura non lasciare il registro
         incustodito.
@@ -407,8 +460,8 @@
     </div>
     <div class="disc-foot">
       <label class="check-row" id="disclaimer-check-row"><input type="checkbox" id="disclaimer-check">
-        <span>Ho letto e compreso le avvertenze: so che è un software non ufficiale, senza garanzie, e che devo
-          sempre controllare nel registro ciò che ha fatto.</span></label>
+        <span>Ho letto e compreso le avvertenze: so che è un software non ufficiale, senza garanzie, che devo
+          sempre controllare nel registro ciò che ha fatto e che la presa visione dei messaggi la confermo sempre io.</span></label>
       <p class="hint" id="disclaimer-accepted-note" hidden></p>
       <div class="btn-row end">
         <button id="disclaimer-decline" class="btn" type="button">Non accetto</button>

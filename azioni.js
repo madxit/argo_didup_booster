@@ -3,11 +3,23 @@
 // registro DidUP). Li avviano i pulsanti nella barra in alto (toolbar.js),
 // che mostrano passo per passo cosa è stato cliccato e cosa (non) è stato trovato.
 //
-// Per entrambe le azioni:
+// «Firma ora» e «Appello»:
 //   1. clic su "Home" nel menu a sinistra (da qualsiasi schermata)
 //   2. lettura delle lezioni di oggi dalla Home ("Le mie classi")
-//   3. orari delle lezioni letti dalla pagina: dai dati della Home o, se lì
-//      non ci sono, dalla tabella del registro di classe ("08:00 - 09:00")
+//   3. orari: la Home e il planning di DidUP non li mostrano (dal 2026);
+//      ci sono solo nel giornale di classe, nella colonna FIRMA
+//      («08:00-08:50»), e ogni classe può avere orari suoi (corsi serali,
+//      ingressi scaglionati). Si entra quindi nel giornale delle classi di
+//      oggi, una alla volta, finché non si trova la lezione in corso: prima
+//      le classi che, a giudicare dagli orari già letti, hanno la lezione
+//      più vicina all'ora attuale. Gli orari letti valgono per la giornata
+//      e restano nella scheda (sessionStorage, solo gli orari), così la
+//      volta dopo si entra subito nella classe giusta. Se il giornale non
+//      scrive l'orario di un'ora (DidUP lo mostra solo per le ore che la
+//      scuola ha configurato: spesso non dalla 7ª in su), lo si stima: come
+//      la stessa ora di una classe con gli stessi orari, oppure dalle ore
+//      vicine della classe (dopo la 6ª, con la stessa durata). I passi
+//      dicono sempre che è una stima e come è stata fatta.
 //   4. scelta della lezione in base all'ora attuale:
 //        Firma   → in corso, altrimenti la prossima più vicina, altrimenti
 //                  l'ultima passata non firmata
@@ -21,14 +33,19 @@
 //      servono solo quando DidUP non dice nulla. Clic solo sulle icone arancioni "da
 //      firmare" (mai su quelle già firmate: in DidUP il clic toglierebbe la
 //      firma). Se la Home dice che l'ora in corso è già firmata, si controlla
-//      nel registro che la firma sia tua. Se la fascia oraria di un'ora da
-//      firmare non contiene l'ora attuale (o non è nota), prima chiede il
+//      nel registro che la firma sia tua. Prima del clic si controlla
+//      l'orario dell'ora nel giornale di quella classe: se non contiene
+//      l'ora attuale (o non è indicato né stimabile), prima chiede il
 //      permesso nel pannello dei passi.
 //      Appello: clic sul pulsante "Appello" del registro di classe
 //   6. «Firma ore di oggi» (azione 'firma-oggi', scelta nelle impostazioni
-//      al posto di «Firma ora»): dopo una sola conferma con l'elenco, firma
-//      tutte le ore che la Home mostra da firmare, una classe alla volta,
-//      con le stesse regole (solo le tue righe, solo icone «da firmare»).
+//      al posto di «Firma ora»): menu «Registro → Planning Settimanale»,
+//      colonna di oggi; dopo una sola conferma con l'elenco, clic
+//      sull'icona arancione «da firmare» di ogni ora di oggi (DidUP firma
+//      ed entra nel giornale di classe, dove si controlla che la TUA riga
+//      risulti firmata), poi di nuovo il planning per l'ora successiva.
+//      Mai le icone già firmate (il clic toglierebbe la firma), mai gli
+//      altri giorni. Alla fine torna alla Home.
 // =====================================================================
 
 var ArgoAzioni = (() => {
@@ -37,6 +54,7 @@ var ArgoAzioni = (() => {
   const ASK_TIMEOUT_MS = 2 * 60 * 1000;
   const APPELLO_SOON_MIN = 15;
   const RANGE_RE = /(\d{1,2})[:.](\d{2})(?::\d{2})?\s*[-–—]\s*(\d{1,2})[:.](\d{2})/;
+  const ORARI_KEY = 'argoBoosterOrari';     // sessionStorage: orari delle ore letti oggi, per classe
 
   // ------------------------------------------------------------------
   // Utilità
@@ -48,6 +66,8 @@ var ArgoAzioni = (() => {
   const pad = n => String(n).padStart(2, '0');
   const fmtMin = m => `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
   const normClasse = s => String(s || '').replace(/^classe\s*/i, '').replace(/\s+/g, '').toUpperCase();
+  const dateKey = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const fmtData = d => `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`;
 
   function parseRange(text) {
     const m = RANGE_RE.exec(String(text || ''));
@@ -154,6 +174,110 @@ var ArgoAzioni = (() => {
   }
 
   // ------------------------------------------------------------------
+  // Menu "Registro → Planning Settimanale"
+  // ------------------------------------------------------------------
+
+  // Riga propria di una voce del menu (Ext.list.Tree: li > .x-treelist-row > … > .x-treelist-item-text).
+  const ownRow = li => [...li.children].find(c => c.classList && c.classList.contains('x-treelist-row')) || null;
+  const itemText = li => { const row = ownRow(li); return row ? txt(row.querySelector('.x-treelist-item-text')).toLowerCase() : ''; };
+
+  // { gruppo: li «Registro» (o null), voce: li «Planning Settimanale» } oppure null. Solo
+  // dalle scritte delle voci: gli id «ext-element-N» di Ext cambiano a ogni caricamento.
+  function findPlanningMenuItem() {
+    const voci = [...document.querySelectorAll('.x-treelist-item')].filter(li => itemText(li) === 'planning settimanale');
+    const conGruppo = voci.map(voce => {
+      const gruppo = voce.parentElement && voce.parentElement.closest('.x-treelist-item');
+      return { gruppo: gruppo && itemText(gruppo) === 'registro' ? gruppo : null, voce };
+    });
+    return conGruppo.find(v => v.gruppo && isShown(ownRow(v.voce))) || conGruppo.find(v => v.gruppo) || conGruppo[0] || null;
+  }
+
+  // ------------------------------------------------------------------
+  // Planning settimanale («Le mie lezioni»)
+  // ------------------------------------------------------------------
+
+  // Titolo di un'intestazione di colonna (Ext vi aggiunge un testo nascosto, «Cell value has been edited»).
+  const headerTitle = h => txt(h.querySelector('.x-column-header-text-inner') || h.querySelector('.x-column-header-text') || h);
+  const DAY_RE = /(\d{1,2})\/(\d{1,2})\/(\d{4})/;
+
+  // Tabella del planning: una colonna «Ora» e una colonna per giorno («Ven 04/12/2026»).
+  function findPlanning() {
+    const headers = [...document.querySelectorAll('.x-column-header')].filter(isShown);
+    for (const ora of headers.filter(h => /^ora$/i.test(headerTitle(h)))) {
+      const ct = ora.closest('.x-grid-header-ct') || ora.parentElement;
+      const grid = ora.closest('.x-grid') || ora.closest('.x-panel');
+      if (!grid) continue;
+      const giorni = headers.filter(h => ct.contains(h) && DAY_RE.test(headerTitle(h))).map(h => {
+        const m = DAY_RE.exec(headerTitle(h));
+        return { id: h.id, testo: headerTitle(h), data: `${m[3]}-${pad(+m[2])}-${pad(+m[1])}` };
+      });
+      if (giorni.length) return { grid, oraId: ora.id, giorni };
+    }
+    return null;
+  }
+
+  // Una cella del planning, come la disegna DidUP (ordinaLezioni): un'icona di firma per tutta
+  // la cella («icon-ora-da-firmare» se almeno una lezione non è firmata), poi materia
+  // (span.materia-classe con data-pkmateria) e classi (span.materia-classe).
+  function statoCella(cella) {
+    const icon = cella.querySelector('.icon-ora-da-firmare') || cella.querySelector('.icon-ora-firmata');
+    const lezioni = [];
+    let materia = '';
+    for (const s of cella.querySelectorAll('.materia-classe')) {
+      if (s.hasAttribute('data-pkmateria')) materia = txt(s);
+      else lezioni.push({ materia, classe: txt(s) });
+    }
+    const stato = !icon ? (lezioni.length ? 'altro' : 'libera')
+      : icon.classList.contains('icon-ora-da-firmare') ? 'da-firmare' : 'firmata';
+    return { stato, icon, lezioni, cella };
+  }
+
+  // Le ore di oggi nel planning: { giorni, oggi: colonna di oggi o null, ore: [{ numOra, stato, icon, lezioni, cella }] }.
+  function leggiPlanning(now = new Date()) {
+    const p = findPlanning();
+    if (!p) return null;
+    const oggi = p.giorni.find(g => g.data === dateKey(now)) || null;
+    const ore = [];
+    if (oggi) {
+      for (const row of p.grid.querySelectorAll('.x-grid-item[data-recordindex]')) {
+        const cella = row.querySelector(`td[data-columnid="${CSS.escape(oggi.id)}"]`);
+        if (!cella) continue;
+        // numero dell'ora: icona «icon-N» della colonna «Ora» (in DidUP: riga N-1)
+        const oraCell = row.querySelector(`td[data-columnid="${CSS.escape(p.oraId)}"]`);
+        const n = oraCell && [...oraCell.querySelectorAll('.icon')].map(i => [...i.classList].map(c => /^icon-(\d+)$/.exec(c)).find(Boolean)).find(Boolean);
+        ore.push({ numOra: n ? Number(n[1]) : Number(row.getAttribute('data-recordindex')) + 1, ...statoCella(cella) });
+      }
+    }
+    return { grid: p.grid, giorni: p.giorni, oggi, ore };
+  }
+
+  const classiDi = o => [...new Set(o.lezioni.map(l => l.classe).filter(Boolean))].join(' e ') || 'classe non indicata';
+  const descriviCella = o => `${ord(o.numOra)} ora · ${classiDi(o)}` +
+    ([...new Set(o.lezioni.map(l => l.materia).filter(Boolean))].map(m => ` · ${m}`).join(''));
+
+  // ------------------------------------------------------------------
+  // Orari letti dal giornale di classe (validi per la giornata, nella scheda)
+  // ------------------------------------------------------------------
+
+  // { classe normalizzata: { numOra: [inizio, fine] (minuti) } } letti oggi.
+  function memoriaOrari(giorno) {
+    try {
+      const m = JSON.parse(sessionStorage.getItem(ORARI_KEY) || 'null');
+      return m && m.giorno === giorno && m.classi && typeof m.classi === 'object' ? m.classi : {};
+    } catch (e) {
+      return {};
+    }
+  }
+
+  function ricordaOrari(giorno, classe, mappa) {
+    try {
+      const classi = memoriaOrari(giorno);
+      classi[normClasse(classe)] = Object.fromEntries([...mappa].map(([n, t]) => [n, [t.inizio, t.fine]]));
+      sessionStorage.setItem(ORARI_KEY, JSON.stringify({ giorno, classi }));
+    } catch (e) { /* sessionStorage non disponibile: si rileggeranno la prossima volta */ }
+  }
+
+  // ------------------------------------------------------------------
   // Home: lezioni di oggi
   // ------------------------------------------------------------------
 
@@ -187,7 +311,7 @@ var ArgoAzioni = (() => {
         const stato = !icon ? 'sconosciuto'
           : icon.classList.contains('icon-ora-da-firmare') ? 'da-firmare'
             : icon.classList.contains('icon-ora-firmata') ? 'firmata' : 'altro';
-        lezioni.push({ classe, numOra, idx, id, materia, stato, inizio: null, fine: null, origineOrario: '' });
+        lezioni.push({ classe, numOra, idx, id, materia, stato, inizio: null, fine: null, origineOrario: '', noto: false });
       }
     });
     return lezioni.sort((a, b) => a.numOra - b.numOra || a.classe.localeCompare(b.classe));
@@ -201,7 +325,7 @@ var ArgoAzioni = (() => {
   }
 
   const describe = l => `${ord(l.numOra)} ora · ${l.classe}${l.materia ? ' · ' + l.materia : ''}` +
-    (l.inizio != null ? ` (${fmtMin(l.inizio)}–${fmtMin(l.fine)})` : '');
+    (l.inizio != null ? ` (${fmtMin(l.inizio)}–${fmtMin(l.fine)}${l.stimato ? ', stimato' : ''})` : '');
 
   // ------------------------------------------------------------------
   // Registro di classe
@@ -350,7 +474,9 @@ var ArgoAzioni = (() => {
       const firmate = asc.filter(l => l.stato === 'firmata');
       return { lezione: firmate.length ? firmate[firmate.length - 1] : asc[0], motivo: 'senza-orari' };
     }
-    const inCorso = pool.find(l => l.inizio <= now && now < l.fine);
+    // (un orario scritto nel giornale vale più di uno stimato)
+    const adesso = l => l.inizio <= now && now < l.fine;
+    const inCorso = pool.find(l => !l.stimato && adesso(l)) || pool.find(adesso);
     if (inCorso) return { lezione: inCorso, motivo: 'in-corso' };
     const prossime = pool.filter(l => l.inizio > now).sort((a, b) => a.inizio - b.inizio);
     const passate = pool.filter(l => l.fine <= now).sort((a, b) => b.fine - a.fine);
@@ -366,6 +492,96 @@ var ArgoAzioni = (() => {
     if (prossime.length && prossime[0].inizio - now <= APPELLO_SOON_MIN) return { lezione: prossime[0], motivo: 'prossima' };
     if (passate.length) return { lezione: passate[0], motivo: 'appena-finita' };
     return { lezione: prossime[0], motivo: 'prossima' };
+  }
+
+  // Che cosa fare quando gli orari di alcune classi non sono ancora noti (la Home non li ha:
+  // si leggono nel giornale di ogni classe). Funzione pura, testabile.
+  //   • una lezione con l'orario noto è in corso → è quella (non serve guardare le altre classi);
+  //   • altrimenti, se ci sono classi con l'orario da leggere → { visita: lezione } da aprire,
+  //     prima quella che, secondo gli orari già letti in altre classi (`stime`: numOra →
+  //     { inizio, fine }), è più vicina all'ora attuale;
+  //   • altrimenti (tutti gli orari letti) → scegliLezione.
+  // `l.noto`: orari della classe già letti (anche se per quell'ora non c'è un orario).
+  function pianifica(mode, lezioni, now, stime = new Map()) {
+    const utili = mode === 'firma'
+      ? lezioni.filter(l => l.stato === 'da-firmare' || l.stato === 'firmata')
+      : lezioni.filter(l => l.stato !== 'altro');
+    const conOrario = l => l.inizio != null && l.fine != null;
+    const ignoti = utili.filter(l => !l.noto && !conOrario(l));
+    if (!ignoti.length && utili.every(conOrario)) return scegliLezione(mode, lezioni, now);
+    // Orari incompleti (classi ancora da aprire, o un giornale senza orari): la lezione in
+    // corso, se c'è tra quelle con l'orario scritto nel giornale, si riconosce lo stesso.
+    // Un orario solo stimato non basta: prima si leggono i giornali delle altre classi.
+    const inCorso = utili.filter(l => conOrario(l) && !l.stimato && l.inizio <= now && now < l.fine);
+    if (inCorso.length) {
+      const l = inCorso.find(x => x.stato === 'da-firmare') || inCorso[0];
+      if (mode === 'firma' && l.stato === 'firmata') {
+        return { lezione: null, motivo: 'in-corso-gia-firmata', inCorso: l, prossima: null, parziale: true };
+      }
+      return { lezione: l, motivo: 'in-corso' };
+    }
+    if (!ignoti.length) return scegliLezione(mode, lezioni, now);     // in base al numero dell'ora (e poi si chiede)
+    const distanza = l => {
+      const s = stime.get(l.numOra);
+      if (!s) return 100000 + l.numOra;                      // nessuna stima: in ordine di ora
+      if (s.inizio <= now && now < s.fine) return 0;
+      return 1 + Math.min(Math.abs(s.inizio - now), Math.abs(s.fine - now));
+    };
+    const ordine = [...ignoti].sort((a, b) => distanza(a) - distanza(b) ||
+      Number(b.stato === 'da-firmare') - Number(a.stato === 'da-firmare') || a.numOra - b.numOra);
+    return { visita: ordine[0], stima: stime.get(ordine[0].numOra) || null };
+  }
+
+  // Orario stimato dell'ora `n` di una classe il cui giornale non lo scrive (DidUP lo mostra solo
+  // per le ore che la scuola ha configurato: spesso non dalla 7ª in su). Funzione pura, testabile.
+  //   propri: Map(numOra → { inizio, fine }) letti nel giornale della classe;
+  //   altri:  [[classe, Map]] delle altre classi lette oggi.
+  // In ordine: la stessa ora di una classe con gli stessi orari (ore in comune tutte uguali); poi
+  // dagli orari della classe (fra due ore note, dopo l'ultima o prima della prima, con la durata
+  // delle ore vicine); se la classe non ha nessun orario, la stessa ora di un'altra classe.
+  // → { inizio, fine, come } oppure null.
+  function stimaOrario(n, propri = new Map(), altri = []) {
+    if (propri.has(n)) return null;
+    const stessiOrari = m => {
+      let comuni = 0;
+      for (const [k, t] of propri) {
+        if (!m.has(k)) continue;
+        comuni++;
+        if (m.get(k).inizio !== t.inizio || m.get(k).fine !== t.fine) return false;
+      }
+      return comuni > 0;
+    };
+    for (const [classe, m] of altri) {
+      if (m.has(n) && stessiOrari(m)) return { ...m.get(n), come: `come la ${ord(n)} ora di ${classe}, che ha gli stessi orari` };
+    }
+    const valido = (inizio, fine) => inizio >= 0 && fine <= 24 * 60 && fine > inizio;
+    const note = [...propri.keys()].sort((a, b) => a - b);
+    const prima = note.filter(k => k < n).pop();
+    const dopo = note.find(k => k > n);
+    if (prima != null && dopo != null) {
+      const a = propri.get(prima), b = propri.get(dopo);
+      const durata = Math.floor((b.inizio - a.fine) / (dopo - prima - 1));
+      const inizio = a.fine + (n - prima - 1) * durata;
+      if (durata > 0 && valido(inizio, inizio + durata)) {
+        return { inizio, fine: inizio + durata, come: `fra la ${ord(prima)} ora, che finisce alle ${fmtMin(a.fine)}, e la ${ord(dopo)}, che inizia alle ${fmtMin(b.inizio)}` };
+      }
+    } else if (prima != null) {
+      const a = propri.get(prima), durata = a.fine - a.inizio;
+      const inizio = a.fine + (n - prima - 1) * durata;
+      if (valido(inizio, inizio + durata)) {
+        return { inizio, fine: inizio + durata, come: `dopo la ${ord(prima)} ora, che finisce alle ${fmtMin(a.fine)}, con ore da ${durata} minuti` };
+      }
+    } else if (dopo != null) {
+      const b = propri.get(dopo), durata = b.fine - b.inizio;
+      const fine = b.inizio - (dopo - n - 1) * durata;
+      if (valido(fine - durata, fine)) {
+        return { inizio: fine - durata, fine, come: `prima della ${ord(dopo)} ora, che inizia alle ${fmtMin(b.inizio)}, con ore da ${durata} minuti` };
+      }
+    }
+    if (!propri.size) {
+      for (const [classe, m] of altri) if (m.has(n)) return { ...m.get(n), come: `come la ${ord(n)} ora di ${classe}` };
+    }
+    return null;
   }
 
   const MOTIVI = {
@@ -400,6 +616,76 @@ var ArgoAzioni = (() => {
     }
     mio = { cognome: cleanText(mio.cognome), nome: cleanText(mio.nome) };
     let nomeDidup = '';
+
+    // Orari delle ore di ogni classe, letti dal giornale di classe: quelli già letti oggi in
+    // questa scheda (memoria) e quelli letti adesso.
+    const giorno = dateKey(now);
+    const orari = new Map();      // classe normalizzata → Map(numOra → { inizio, fine })
+    const fonte = new Map();      // classe normalizzata → 'memoria' | 'giornale'
+    for (const [c, ore] of Object.entries(memoriaOrari(giorno))) {
+      const m = new Map();
+      for (const [n, v] of Object.entries(ore || {})) {
+        if (Array.isArray(v) && Number.isFinite(v[0]) && Number.isFinite(v[1]) && v[1] > v[0]) m.set(Number(n), { inizio: v[0], fine: v[1] });
+      }
+      orari.set(c, m);
+      fonte.set(c, 'memoria');
+    }
+    const elencoOrari = mappa => [...mappa.entries()].sort((x, y) => x[0] - y[0])
+      .map(([n, t]) => `${ord(n)} ${fmtMin(t.inizio)}–${fmtMin(t.fine)}`).join(', ');
+    const stessiOrari = (a, b) => a.size === b.size && [...a].every(([n, t]) => b.has(n) && b.get(n).inizio === t.inizio && b.get(n).fine === t.fine);
+
+    // Orari del giornale di classe aperto: si ricordano per la giornata. Il passo si
+    // mostra solo se sono nuovi o diversi da quelli letti prima.
+    let orariCambiati = false;      // un giornale aperto ha orari diversi da quelli ricordati
+    async function impara(classe, righe, { silenzioso = false } = {}) {
+      const mappa = await orariDalRegistro(righe);
+      const c = normClasse(classe);
+      const prima = orari.get(c);
+      orari.set(c, mappa);
+      fonte.set(c, 'giornale');
+      ricordaOrari(giorno, c, mappa);
+      if (prima && !stessiOrari(prima, mappa)) orariCambiati = true;
+      if (silenzioso || (prima && stessiOrari(prima, mappa))) return mappa;
+      if (!mappa.size) step(`Nel giornale di ${classe} non trovo gli orari delle ore`, 'warn');
+      else step(`${prima ? 'Gli orari' : 'Orari'} di ${classe} letti dal giornale di classe${prima ? ' sono cambiati' : ''}: ${elencoOrari(mappa)}`, prima ? 'warn' : 'ok');
+      return mappa;
+    }
+
+    // Orario stimato di un'ora che il giornale di `classe` non scrive (vedi stimaOrario), dagli
+    // orari di quella classe (`propri`, se no quelli ricordati) e delle altre lette oggi.
+    const nomi = new Map();       // classe normalizzata → nome come nella Home («3Ser»)
+    function stimaPer(classe, n, propri = null) {
+      const c = normClasse(classe);
+      const altri = [...orari].filter(([k]) => k !== c).map(([k, m]) => [nomi.get(k) || k, m]);
+      return stimaOrario(n, propri || orari.get(c) || new Map(), altri);
+    }
+
+    // Orari noti → lezioni (la Home non li ha: vengono dal giornale di ogni classe). Se il
+    // giornale della classe non scrive l'orario di quell'ora, una stima (l.stimato).
+    function applicaOrari(lezioni) {
+      for (const l of lezioni) nomi.set(normClasse(l.classe), l.classe);
+      for (const l of lezioni) {
+        const c = normClasse(l.classe);
+        if (!orari.has(c)) continue;
+        const t = orari.get(c).get(l.numOra);
+        l.noto = true;
+        const da = fonte.get(c) === 'memoria' ? `letto oggi nel giornale di ${l.classe}` : `dal giornale di ${l.classe}`;
+        if (t) Object.assign(l, { inizio: t.inizio, fine: t.fine, origineOrario: da, stimato: false });
+        else if (l.origineOrario !== 'Home') {
+          const s = stimaPer(l.classe, l.numOra);
+          Object.assign(l, s ? { inizio: s.inizio, fine: s.fine, stimato: true, origineOrario: `stimato: il giornale di ${l.classe} non lo scrive; ${s.come}` }
+            : { inizio: null, fine: null, origineOrario: '', stimato: false });
+        }
+      }
+    }
+
+    // Stima dell'orario di ogni ora dagli orari già letti in altre classi (serve solo a
+    // decidere in quale giornale entrare prima: la firma si decide con l'orario della classe).
+    function stime() {
+      const s = new Map();
+      for (const m of orari.values()) for (const [n, t] of m) if (!s.has(n)) s.set(n, t);
+      return s;
+    }
 
     async function leggiRighe() {
       const righe = readRegistroRows();
@@ -474,21 +760,30 @@ var ArgoAzioni = (() => {
           const d = c && c.lezioni.find(x => x.idx === l.idx && x.numOra === l.numOra);
           const ini = d && d.tempo && minutesOf(d.tempo.inizio);
           const fin = d && d.tempo && minutesOf(d.tempo.fine);
-          if (ini != null && fin != null && fin > ini) Object.assign(l, { inizio: ini, fine: fin, origineOrario: 'Home' });
+          if (ini != null && fin != null && fin > ini) Object.assign(l, { inizio: ini, fine: fin, origineOrario: 'Home', noto: true });
         }
       }
       const elenco = lezioni.map(l => `${l.classe} ${ord(l.numOra)}${l.stato === 'firmata' ? ' ✓' : ''}`).join(', ');
-      step(`Lezioni di oggi nella Home: ${elenco}` + (lezioni.some(l => l.inizio != null) ? '' : ' (senza orari)'));
+      step(`Lezioni di oggi nella Home: ${elenco}` + (lezioni.some(l => l.inizio != null) ? '' : ' (la Home non mostra gli orari)'));
       return lezioni;
     }
 
-    // Completa gli orari mancanti con quelli delle stesse ore (stesso numero).
-    function completaOrari(lezioni, mappa, fonte) {
-      for (const l of lezioni) {
-        if (l.inizio != null) continue;
-        const t = mappa.get(l.numOra);
-        if (t) Object.assign(l, { inizio: t.inizio, fine: t.fine, origineOrario: fonte });
-      }
+    // Attesa del giornale di classe dopo un clic (dalla Home o dal planning): righe nuove con
+    // le icone di firma, nessun caricamento in corso. Restituisce { msg } se DidUP mostra un
+    // messaggio, null se non si apre.
+    function attendiGiornale(before, t0) {
+      return waitFor(() => {
+        const msg = messageBoxText();
+        if (msg) return { msg };
+        if (loadingMaskShown()) return null;
+        const icons = gridIcons();
+        if (icons.length && icons.every(i => !before.has(rowOf(i)))) return { ok: true };
+        // DidUP può riusare le righe già disegnate (stessa classe riaperta): dopo
+        // qualche secondo valgono anche quelle, se sono visibili e non sta caricando.
+        if (icons.length && Date.now() - t0 > 4000) return { ok: true };
+        // registro aperto ma senza righe con icone di firma
+        return Date.now() - t0 > 5000 && !icons.length && appelloButton() ? { ok: true } : null;
+      }, WAIT_VIEW_MS);
     }
 
     async function entraNelRegistro(lezione) {
@@ -498,24 +793,72 @@ var ArgoAzioni = (() => {
       const t0 = Date.now();
       clickLikeUser(el);
       step(`Cliccato «${ord(lezione.numOra)} ora - ${lezione.materia || '…'}» della classe ${lezione.classe} nella Home`);
-      const ok = await waitFor(() => {
-        if (loadingMaskShown()) return false;
-        const icons = gridIcons();
-        if (icons.length && icons.every(i => !before.has(rowOf(i)))) return true;
-        // DidUP può riusare le righe già disegnate (stessa classe riaperta): dopo
-        // qualche secondo valgono anche quelle, se sono visibili e non sta caricando.
-        if (icons.length && Date.now() - t0 > 4000) return true;
-        // registro aperto ma senza righe con icone di firma
-        return Date.now() - t0 > 5000 && !icons.length && Boolean(appelloButton());
-      }, WAIT_VIEW_MS);
-      if (!ok) {
-        const msg = messageBoxText();
+      const ok = await attendiGiornale(before, t0);
+      if (!ok || ok.msg) {
+        const msg = ok && ok.msg ? ok.msg : messageBoxText();
         fail(`Ho cliccato la ${ord(lezione.numOra)} ora di ${lezione.classe} nella Home, ma il registro di classe ` +
           `non si è aperto entro ${WAIT_VIEW_MS / 1000} secondi` + (msg ? `. DidUP dice: «${msg}»` : '.'));
       }
       await sleep(300);
       step(`Aperto il registro di classe ${lezione.classe}`);
       return leggiRighe();
+    }
+
+    // Menu «Registro → Planning Settimanale» e attesa della tabella della settimana. Se il clic
+    // sul menu non ha effetto, le volte successive si usa subito il comando interno di DidUP.
+    let planningDalPonte = false;
+    async function goPlanning() {
+      if (editingLesson()) {
+        fail('Stai modificando una lezione: salva o chiudi la modifica e riprova. ' +
+          '(Non clicco il menu per non farti perdere il testo.)');
+      }
+      const prima = findPlanning();
+      const conRighe = p => p && p.grid.querySelector('.x-grid-item[data-recordindex]') && !loadingMaskShown() ? p : null;
+      const nuovo = () => { const p = findPlanning(); return p && (!prima || p.grid !== prima.grid) ? conRighe(p) : null; };
+      const m = findPlanningMenuItem();
+      let p = null;
+      if (m && !planningDalPonte) {
+        if (!isShown(ownRow(m.voce)) && m.gruppo) {
+          // gruppo «Registro» chiuso: un clic sulla sua riga lo apre (come fa l'utente)
+          const row = ownRow(m.gruppo);
+          const exp = row.querySelector('.x-treelist-item-expander');
+          clickLikeUser(exp && isShown(exp) ? exp : (row.querySelector('.x-treelist-item-text') || row));
+          step('Menu a sinistra: apro il gruppo «Registro»');
+          await waitFor(() => isShown(ownRow(m.voce)), 3000);
+        }
+        const row = ownRow(m.voce);
+        if (isShown(row)) {
+          clickLikeUser(row.querySelector('.x-treelist-item-text') || row);
+          step('Cliccato «Planning Settimanale» nel menu a sinistra (Registro)');
+          p = await waitFor(nuovo, WAIT_VIEW_MS / 2);
+        }
+      }
+      if (!p) {
+        const r = await bridge('goPlanning');
+        if (r.ok) {
+          step(planningDalPonte ? 'Planning aperto con il comando interno di DidUP'
+            : m ? 'Il planning non si è aperto col clic: aperto con il comando interno di DidUP'
+              : 'Voce «Planning Settimanale» non trovata nel menu: planning aperto con il comando interno di DidUP', 'warn');
+          planningDalPonte = true;
+          p = await waitFor(nuovo, WAIT_VIEW_MS / 2);
+        } else if (!m) {
+          fail('Non trovo la voce «Planning Settimanale» nel menu a sinistra (gruppo «Registro»).');
+        }
+      }
+      if (!p) p = conRighe(findPlanning());          // il clic può non ricreare la tabella se era già aperta
+      if (!p) {
+        fail(`Ho cliccato «Planning Settimanale», ma dopo ${WAIT_VIEW_MS / 1000} secondi non vedo la tabella delle ` +
+          'lezioni della settimana (colonne «Ora», «Lun …», «Mar …»).');
+      }
+      // DidUP mostra la tabella e poi carica le lezioni: si aspetta che restino uguali.
+      let count = -1;
+      await waitFor(() => {
+        const n = p.grid.querySelectorAll('.icon-ora-da-firmare, .icon-ora-firmata, .materia-classe').length;
+        const stable = n === count && !loadingMaskShown();
+        count = n;
+        return stable;
+      }, 2500, 300);
+      return p;
     }
 
     // Orari dalla tabella del registro (o, in mancanza, dai dati del registro).
@@ -614,18 +957,33 @@ var ArgoAzioni = (() => {
       const blocco = [];
       for (let n = da; n <= a; n++) blocco.push(n);
 
-      // Fascia oraria di ogni ora: dalla tabella di questa classe o dalla lezione scelta.
+      // Fascia oraria di ogni ora: dal giornale di QUESTA classe (colonna FIRMA o dati del
+      // registro); se lì manca, quella della lezione scelta (dalla Home); se no una stima
+      // (stessa ora di una classe con gli stessi orari, oppure dalle ore vicine).
+      const live = await orariDalRegistro(righe);
       const fascia = n => {
-        const r = righe.find(x => x.numOra === n && x.tempo);
-        if (r) return r.tempo;
-        return n === lezione.numOra && lezione.inizio != null ? { inizio: lezione.inizio, fine: lezione.fine } : null;
+        if (live.has(n)) return live.get(n);
+        if (n === lezione.numOra && lezione.inizio != null && !lezione.stimato) return { inizio: lezione.inizio, fine: lezione.fine };
+        const s = stimaPer(lezione.classe, n, live);
+        return s ? { ...s, stimato: true } : null;
       };
       const inCorso = n => { const f = fascia(n); return Boolean(f && f.inizio <= nowMin && nowMin < f.fine); };
-      const fmtOra = n => { const f = fascia(n); return f ? `${ord(n)} ora (${fmtMin(f.inizio)}–${fmtMin(f.fine)})` : `${ord(n)} ora (orario non indicato)`; };
+      const fmtOra = n => {
+        const f = fascia(n);
+        if (!f) return `${ord(n)} ora (orario non indicato)`;
+        return f.stimato ? `${ord(n)} ora (il giornale non scrive l'orario; stimato ${fmtMin(f.inizio)}–${fmtMin(f.fine)}: ${f.come})`
+          : `${ord(n)} ora (${fmtMin(f.inizio)}–${fmtMin(f.fine)})`;
+      };
       const elencoOre = list => list.length > 1 ? list.slice(0, -1).map(fmtOra).join(', ') + ' e ' + fmtOra(list[list.length - 1]) : fmtOra(list[0]);
       const subito = blocco.filter(inCorso);
       const fuori = blocco.filter(n => !inCorso(n));
+      const stimate = blocco.some(n => fascia(n) && fascia(n).stimato);
       let daFirmare = blocco;
+      // Controllo dell'orario prima di firmare: quello scritto nel giornale di questa classe (o stimato).
+      step(`Controllo dell'orario nel giornale di ${lezione.classe}: ${blocco.map(fmtOra).join(', ')}; adesso sono le ${fmtMin(nowMin)}` +
+        (subito.length ? ` → in corso la ${subito.map(ord).join(' e la ')} ora${subito.some(n => fascia(n).stimato) ? ' (secondo la stima)' : ''}`
+          : ' → nessuna di queste ore è in corso'),
+        subito.length && !stimate ? 'ok' : 'warn');
 
       if (fuori.length) {
         const ignoto = fuori.some(n => !fascia(n));
@@ -654,7 +1012,7 @@ var ArgoAzioni = (() => {
       const firmate = await cliccaFirme(lezione.classe, daFirmare);
       const ore = firmate.map(ord);
       const f1 = firmate.length === 1 ? fascia(firmate[0]) : null;
-      const quando = f1 ? ` (${fmtMin(f1.inizio)}–${fmtMin(f1.fine)})` : '';
+      const quando = f1 ? ` (${fmtMin(f1.inizio)}–${fmtMin(f1.fine)}${f1.stimato ? ', orario stimato' : ''})` : '';
       return {
         ok: true,
         summary: (ore.length > 1 ? `Firmate la ${ore.slice(0, -1).join(', la ')} e la ${ore[ore.length - 1]} ora`
@@ -662,20 +1020,38 @@ var ArgoAzioni = (() => {
       };
     }
 
-    // «Firma ore di oggi»: tutte le lezioni che la Home mostra da firmare,
-    // classe per classe, dopo una sola conferma con l'elenco delle ore.
-    async function firmaOggi(lezioni) {
-      const daFare = lezioni.filter(l => l.stato === 'da-firmare');
+    // «Firma ore di oggi» dal planning settimanale: colonna di oggi, una sola conferma con
+    // l'elenco, poi per ogni ora da firmare il clic sulla sua icona arancione nel planning.
+    // DidUP firma tutte le lezioni della cella ed entra nel giornale di classe, dove si
+    // controlla che la TUA riga risulti firmata; se DidUP ha solo aperto il giornale (più
+    // lezioni diverse nella stessa ora, lezione fuori orario) la si firma lì, con le stesse
+    // regole di «Firma ora». Poi di nuovo il planning per l'ora successiva.
+    async function firmaOggiDalPlanning() {
+      await goPlanning();
+      const pl = leggiPlanning(now);
+      if (!pl) fail('Non riesco a leggere la tabella del planning settimanale.');
+      if (!pl.oggi) {
+        if (now.getDay() === 0) return { ok: true, summary: 'Oggi è domenica: nel planning settimanale non ci sono lezioni da firmare. Non ho cliccato nulla.' };
+        fail(`Nel planning settimanale non trovo la colonna di oggi (${fmtData(now)}): ci sono ${pl.giorni.map(g => g.testo).join(', ')}.`);
+      }
+      const conLezione = pl.ore.filter(o => o.stato !== 'libera');
+      step(`Planning settimanale, colonna di oggi «${pl.oggi.testo}»: ` + (conLezione.length
+        ? conLezione.map(o => `${classiDi(o)} ${ord(o.numOra)}${o.stato === 'firmata' ? ' ✓' : ''}`).join(', ') : 'nessuna lezione'));
+      if (!conLezione.length) return { ok: true, summary: `Nel planning settimanale oggi (${pl.oggi.testo}) non hai lezioni: non ho cliccato nulla.` };
+      const daFare = conLezione.filter(o => o.stato === 'da-firmare');
       if (!daFare.length) {
-        if (lezioni.every(l => l.stato === 'firmata')) {
+        if (conLezione.every(o => o.stato === 'firmata')) {
           return { ok: true, summary: 'Tutte le tue lezioni di oggi risultano già firmate: non ho cliccato nulla.' };
         }
-        fail('Nella Home non riconosco lo stato di firma delle lezioni (le icone non sono quelle previste ' +
+        fail('Nel planning non riconosco lo stato di firma delle lezioni di oggi (le icone non sono quelle previste ' +
           '«da firmare» / «firmata»): non clicco nulla, firma a mano.');
       }
-      const classi = [...new Set(daFare.map(l => l.classe))];
-      const oreDi = (classe, list) => `${classe} ${list.filter(l => l.classe === classe).map(l => ord(l.numOra)).join(', ')}`;
-      const elenco = classi.map(c => oreDi(c, daFare)).join(' · ');
+      const gruppi = list => {
+        const per = new Map();
+        for (const o of list) per.set(classiDi(o), [...(per.get(classiDi(o)) || []), ord(o.numOra)]);
+        return [...per].map(([c, ore]) => `${c} ${ore.join(', ')}`).join(' · ');
+      };
+      const elenco = gruppi(daFare);
       const n = daFare.length;
       const confirmLabel = n > 1 ? `Firma ${n} ore` : 'Firma';
       step(`Chiesto il permesso: firmare ${n > 1 ? `le ${n} ore` : 'l\'ora'} di oggi non ancora firmat${n > 1 ? 'e' : 'a'} (${elenco})`, 'ask');
@@ -685,37 +1061,85 @@ var ArgoAzioni = (() => {
       if (!si) return { ok: true, cancelled: true, summary: 'Non ho firmato nulla: hai scelto di non procedere.' };
 
       const fatte = [], problemi = [];
-      let primaClasse = true;
-      for (const classe of classi) {
-        const ore = daFare.filter(l => l.classe === classe);
-        const firmate = [];
+      let sulPlanning = true;
+      for (let k = 0; k < daFare.length; k++) {
+        const o = daFare[k];
+        const chi = `${classiDi(o)} ${ord(o.numOra)} ora`;
         try {
-          if (!primaClasse) await goHome();
-          primaClasse = false;
-          const righe = await entraNelRegistro(ore[0]);
-          const numeri = [];
-          for (const l of ore) {
-            const allaOra = descriviOra(l, righe);
-            if (rigaMia(l, righe)) { numeri.push(l.numOra); continue; }
-            const msg = `${classe} ${ord(l.numOra)} ora: non trovo la tua riga` +
-              (allaOra.length ? ` (${allaOra.map(rigaPerErrore).join('; ')})` : '');
-            problemi.push(msg);
-            step(msg + ': la salto', 'warn');
+          if (!sulPlanning) await goPlanning();
+          sulPlanning = true;
+          const ora = ((leggiPlanning(now) || {}).ore || []).find(x => x.numOra === o.numOra);
+          if (!ora || ora.stato === 'libera') throw new AzioneError(`${chi}: nel planning di oggi la lezione non c'è più`);
+          if (ora.stato === 'firmata') { fatte.push(o); step(`${chi}: risulta già firmata`); continue; }
+          if (!ora.icon || !ora.icon.classList.contains('icon-ora-da-firmare') || !ora.cella.contains(ora.icon)) {
+            throw new AzioneError(`${chi}: l'icona nel planning non è un'icona «da firmare», non la clicco`);
           }
-          await cliccaFirme(classe, numeri, firmate);
+          const before = new Set(document.querySelectorAll('.x-grid-item, .x-grid-row'));
+          const t0 = Date.now();
+          clickLikeUser(ora.icon);
+          sulPlanning = false;
+          step(`Cliccata nel planning l'icona arancione «da firmare» della ${descriviCella(ora)}`);
+          const ok = await attendiGiornale(before, t0);
+          if (ok && ok.msg) {
+            const e = new AzioneError(`${chi}: dopo il clic DidUP ha mostrato il messaggio «${ok.msg}»`);
+            e.fermati = true;
+            throw e;
+          }
+          if (!ok) throw new AzioneError(`${chi}: dopo il clic nel planning il giornale di classe non si è aperto entro ${WAIT_VIEW_MS / 1000} secondi`);
+          await sleep(300);
+          const righe = await leggiRighe();
+          const classi = [...new Set(o.lezioni.map(l => l.classe).filter(Boolean))];
+          if (classi.length === 1) await impara(classi[0], righe, { silenzioso: true });   // per «Firma ora»
+          const riga = rigaMia(o, righe);
+          if (riga && riga.stato === 'firmata') {
+            fatte.push(o);
+            step(`${ord(o.numOra)} ora firmata: nel giornale di ${classiDi(o)} la tua riga risulta firmata` + (riga.docente ? ` (${riga.docente})` : ''));
+            continue;
+          }
+          if (riga && riga.stato === 'da-firmare') {
+            step(`DidUP ha aperto il giornale di ${classiDi(o)} senza firmare la ${ord(o.numOra)} ora ` +
+              '(succede con più lezioni diverse nella stessa ora o con una lezione fuori orario): la firmo dal giornale', 'warn');
+            descriviOra({ ...o, classe: classiDi(o) }, righe);
+            await cliccaFirme(classiDi(o), [o.numOra]);
+            fatte.push(o);
+            continue;
+          }
+          const allaOra = righe.filter(r => r.numOra === o.numOra);
+          throw new AzioneError(`${chi}: non trovo la tua riga nel giornale di classe` +
+            (allaOra.length ? ` (${allaOra.map(rigaPerErrore).join('; ')})` : ''));
         } catch (err) {
           if (!(err instanceof AzioneError)) throw err;
-          problemi.push(`${classe}: ${err.message}`);
-          step(`${err.message} Passo alla classe successiva.`, 'warn');
+          problemi.push(err.message);
+          if (err.fermati) {
+            const restanti = daFare.slice(k + 1);
+            if (restanti.length) problemi.push(`non ho provato: ${gruppi(restanti)}`);
+            step(`${err.message}. Mi fermo: chiudi il messaggio di DidUP e controlla le ore rimaste.`, 'warn');
+            break;
+          }
+          step(`${err.message}. Passo all'ora successiva.`, 'warn');
         }
-        for (const num of firmate) fatte.push({ classe, numOra: num });
       }
-      const fatteTxt = [...new Set(fatte.map(l => l.classe))].map(c => oreDi(c, fatte)).join(' · ');
+      const fatteTxt = gruppi(fatte);
       if (problemi.length) {
-        fail(`Firmat${fatte.length === 1 ? 'a' : 'e'} ${fatte.length} or${fatte.length === 1 ? 'a' : 'e'} su ${n}` + (fatte.length ? ` (${fatteTxt})` : '') +
-          `. Da controllare e firmare a mano: ${problemi.join(' — ')}`);
+        return { ok: false, errore: `Firmat${fatte.length === 1 ? 'a' : 'e'} ${fatte.length} or${fatte.length === 1 ? 'a' : 'e'} su ${n}` + (fatte.length ? ` (${fatteTxt})` : '') +
+          `. Da controllare e firmare a mano: ${problemi.join(' — ')}` };
       }
       return { ok: true, summary: `${n > 1 ? `Firmate le ${n} ore` : 'Firmata l\'ora'} di oggi: ${fatteTxt}` };
+    }
+
+    // Solo per «Firma ore di oggi» (non per «Firma ora»): alla fine si torna alla Home di DidUP
+    // (richiesta dell'utente, 1.4.0), anche se qualche ora non è stata firmata.
+    async function firmaOggi() {
+      const esito = await firmaOggiDalPlanning();
+      try {
+        step('Finito: torno alla Home.');
+        await goHome();
+      } catch (err) {
+        if (!(err instanceof AzioneError)) throw err;
+        step(`Non sono riuscito a tornare alla Home: ${err.message}`, 'warn');
+      }
+      if (esito.errore) fail(esito.errore);
+      return esito;
     }
 
     async function appello(lezione) {
@@ -759,75 +1183,89 @@ var ArgoAzioni = (() => {
         fail('Il registro non è pronto: accesso non completato o pagina ancora in caricamento.');
       }
 
-      let lezioni = await leggiLezioni();
-      if (action === 'firma-oggi') return { ...(await firmaOggi(lezioni)), steps };
-      let righeAperte = null, classeAperta = null, oraAperta = null;
-      const iniziale = scegliLezione(action, lezioni, nowMin);
+      if (action === 'firma-oggi') return { ...(await firmaOggi()), steps };
 
-      // Orari non presenti nella Home: si leggono dal registro di una classe.
-      if (iniziale.lezione && !lezioni.some(l => l.inizio != null)) {
-        const prova = iniziale.lezione;
-        righeAperte = await entraNelRegistro(prova);
-        classeAperta = prova.classe;
-        oraAperta = prova.numOra;
-        const mappa = await orariDalRegistro(righeAperte);
-        if (mappa.size) {
-          completaOrari(lezioni, mappa, `registro ${prova.classe}`);
-          const elenco = [...mappa.entries()].sort((x, y) => x[0] - y[0])
-            .map(([n, t]) => `${ord(n)} ${fmtMin(t.inizio)}–${fmtMin(t.fine)}`).join(', ');
-          step(`Orari letti dal registro di ${prova.classe}: ${elenco}`);
-        } else {
-          step('Né la Home né il registro mostrano gli orari delle ore', 'warn');
-        }
+      const lezioni = await leggiLezioni();
+      let aCasa = true;              // la Home è aperta
+      let aperto = null;             // giornale di classe aperto: { classe, numOra, righe }
+      const giaLetti = [...new Set(lezioni.map(l => l.classe))].filter(c => fonte.get(normClasse(c)) === 'memoria');
+      if (giaLetti.length) step(`Orari già letti oggi nel giornale di classe: ${giaLetti.join(', ')}`);
+
+      // Entra nel giornale di classe di una lezione (dalla Home) e ne legge gli orari.
+      async function apri(l) {
+        if (!aCasa) await goHome();
+        const righe = await entraNelRegistro(l);
+        aCasa = false;
+        aperto = { classe: l.classe, numOra: l.numOra, righe };
+        await impara(l.classe, righe);
+        applicaOrari(lezioni);
+        return righe;
       }
 
-      const scelta = scegliLezione(action, lezioni, nowMin);
-      let lezione = scelta.lezione;
-      if (!lezione) {
-        // La Home segna «firmata» l'ora in corso: in una classe articolata può
-        // essere la firma di un collega. Si controlla nella tabella del registro.
-        if (action === 'firma' && scelta.inCorso) {
-          const l = scelta.inCorso;
-          step(`La Home indica come già firmata la lezione in corso (${describe(l)}): controllo nel registro che la firma sia tua`);
-          if (righeAperte) await goHome();
-          const righe = await entraNelRegistro(l);
-          descriviOra(l, righe);
-          const mia = rigaMia(l, righe);
-          if (mia && mia.stato === 'da-firmare') {
-            step(`La tua riga della ${ord(l.numOra)} ora non è firmata: la firmo`, 'warn');
-            const t = righe.find(r => r.numOra === l.numOra && r.tempo);
-            if (t && l.inizio == null) Object.assign(l, { inizio: t.tempo.inizio, fine: t.tempo.fine });
-            return { ...(await firma(l, righe)), steps };
-          }
-          if (!mia) {
-            fail(`Nel registro di ${l.classe} non trovo la tua riga per la ${ord(l.numOra)} ora: la firma che si vede nella Home è di un altro docente ` +
-              `(${righe.filter(r => r.numOra === l.numOra).map(rigaPerErrore).join('; ') || 'nessuna riga a quell\'ora'}). ` + comeMaiNonMia());
-          }
-          return { ok: true, steps, summary: `La lezione in corso (${describe(l)}) è già firmata da te${mia.docente ? ` (${mia.docente})` : ''}.` +
-            (scelta.prossima ? ` La prossima da firmare è la ${describe(scelta.prossima)}.` : scelta.motivo === 'tutte-firmate' ? ' Le altre lezioni di oggi risultano già firmate.' : ' Non ci sono altre lezioni da firmare dopo.') };
+      // Gli orari si leggono nel giornale di ogni classe: si entra in una classe alla volta
+      // finché non si trova la lezione in corso (o finché non si conoscono tutti gli orari).
+      async function scegli() {
+        for (let giro = 0; giro <= lezioni.length + 1; giro++) {
+          applicaOrari(lezioni);
+          const piano = pianifica(action, lezioni, nowMin, stime());
+          if (!piano.visita) return piano;
+          const l = piano.visita;
+          step(`Per sapere l'orario della ${ord(l.numOra)} ora di ${l.classe} apro il suo giornale di classe`);
+          await apri(l);
         }
-        if (scelta.motivo === 'tutte-firmate') {
-          return { ok: true, steps, summary: 'Tutte le tue lezioni di oggi risultano già firmate: non ho cliccato nulla.' };
-        }
-        if (scelta.motivo === 'icone-sconosciute') {
-          fail('Nella Home non riconosco lo stato di firma delle lezioni (le icone non sono quelle previste ' +
-            '«da firmare» / «firmata»): non clicco nulla, firma a mano.');
-        }
-        fail('Nella Home non trovo lezioni tue per oggi.');
+        fail('Non riesco a leggere gli orari delle lezioni di oggi nei giornali di classe.');
       }
-      step(`Ora attuale ${fmtMin(nowMin)} → ${MOTIVI[scelta.motivo] || scelta.motivo}: ${describe(lezione)}` +
-        (lezione.origineOrario && lezione.origineOrario !== 'Home' ? ` [orario dal ${lezione.origineOrario}]` : ''));
 
-      // Entra nel registro giusto (per l'appello serve entrare dall'ora scelta,
-      // così DidUP seleziona quella riga).
-      let righe = righeAperte;
-      const giaDentro = righeAperte && normClasse(classeAperta) === normClasse(lezione.classe) &&
-        (action === 'firma' || oraAperta === lezione.numOra);
-      if (!giaDentro) {
-        if (righeAperte) await goHome();
-        righe = await entraNelRegistro(lezione);
-      } else {
-        righe = await leggiRighe();
+      // Se il giornale aperto ha orari diversi da quelli letti prima (oggi, in questa scheda),
+      // la scelta si rifà con gli orari nuovi.
+      let lezione = null, righe = null, scelta = null;
+      for (let tentativo = 0; ; tentativo++) {
+        orariCambiati = false;
+        scelta = await scegli();
+        lezione = scelta.lezione;
+        if (!lezione) {
+          // La Home segna «firmata» l'ora in corso: in una classe articolata può
+          // essere la firma di un collega. Si controlla nella tabella del registro.
+          if (action === 'firma' && scelta.inCorso) {
+            const l = scelta.inCorso;
+            step(`La Home indica come già firmata la lezione in corso (${describe(l)}): controllo nel registro che la firma sia tua`);
+            const rr = aperto && normClasse(aperto.classe) === normClasse(l.classe) ? await leggiRighe() : await apri(l);
+            if (orariCambiati && tentativo < 2) { step('Con gli orari letti adesso nel giornale scelgo di nuovo la lezione', 'warn'); continue; }
+            descriviOra(l, rr);
+            const mia = rigaMia(l, rr);
+            if (mia && mia.stato === 'da-firmare') {
+              step(`La tua riga della ${ord(l.numOra)} ora non è firmata: la firmo`, 'warn');
+              const t = rr.find(r => r.numOra === l.numOra && r.tempo);
+              if (t && l.inizio == null) Object.assign(l, { inizio: t.tempo.inizio, fine: t.tempo.fine });
+              return { ...(await firma(l, rr)), steps };
+            }
+            if (!mia) {
+              fail(`Nel registro di ${l.classe} non trovo la tua riga per la ${ord(l.numOra)} ora: la firma che si vede nella Home è di un altro docente ` +
+                `(${rr.filter(r => r.numOra === l.numOra).map(rigaPerErrore).join('; ') || 'nessuna riga a quell\'ora'}). ` + comeMaiNonMia());
+            }
+            return { ok: true, steps, summary: `La lezione in corso (${describe(l)}) è già firmata da te${mia.docente ? ` (${mia.docente})` : ''}.` +
+              (scelta.prossima ? ` La prossima da firmare è la ${describe(scelta.prossima)}.`
+                : scelta.parziale ? '' : scelta.motivo === 'tutte-firmate' ? ' Le altre lezioni di oggi risultano già firmate.' : ' Non ci sono altre lezioni da firmare dopo.') };
+          }
+          if (scelta.motivo === 'tutte-firmate') {
+            return { ok: true, steps, summary: 'Tutte le tue lezioni di oggi risultano già firmate: non ho cliccato nulla.' };
+          }
+          if (scelta.motivo === 'icone-sconosciute') {
+            fail('Nella Home non riconosco lo stato di firma delle lezioni (le icone non sono quelle previste ' +
+              '«da firmare» / «firmata»): non clicco nulla, firma a mano.');
+          }
+          fail('Nella Home non trovo lezioni tue per oggi.');
+        }
+        step(`Ora attuale ${fmtMin(nowMin)} → ${MOTIVI[scelta.motivo] || scelta.motivo}: ${describe(lezione)}` +
+          (lezione.origineOrario && lezione.origineOrario !== 'Home' ? ` [orario ${lezione.origineOrario}]` : ''));
+
+        // Entra nel registro giusto (per l'appello serve entrare dall'ora scelta,
+        // così DidUP seleziona quella riga).
+        const giaDentro = aperto && normClasse(aperto.classe) === normClasse(lezione.classe) &&
+          (action === 'firma' || aperto.numOra === lezione.numOra);
+        righe = giaDentro ? await leggiRighe() : await apri(lezione);
+        if (orariCambiati && tentativo < 2) { step('Con gli orari letti adesso nel giornale scelgo di nuovo la lezione', 'warn'); continue; }
+        break;
       }
       const t = righe.find(r => r.numOra === lezione.numOra && r.tempo);
       if (t && lezione.inizio == null) Object.assign(lezione, { inizio: t.tempo.inizio, fine: t.tempo.fine });
@@ -841,5 +1279,6 @@ var ArgoAzioni = (() => {
     }
   }
 
-  return { esegui, askInPage, scegliLezione, parseRange, readDashboardLessons, readRegistroRows, findHomeMenuItem, sameName, sameDocente, assegnaRighe };
+  return { esegui, askInPage, scegliLezione, pianifica, stimaOrario, parseRange, readDashboardLessons, readRegistroRows, findHomeMenuItem,
+    findPlanningMenuItem, leggiPlanning, sameName, sameDocente, assegnaRighe };
 })();

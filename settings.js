@@ -14,7 +14,9 @@ var ISSUES_URL = REPO_URL + '/issues';
 // Avvertenze d'uso (testo in options.html): finché non vengono accettate
 // l'estensione non fa nulla. Se il testo cambia in modo sostanziale si alza
 // il numero: l'accettazione viene chiesta di nuovo.
-var DISCLAIMER_VERSION = 1;
+//   1 (1.3.0): prima versione
+//   2 (1.4.1): presa visione della Bacheca sempre dell'utente, «Prosegui» della CIE, pagine di accesso
+var DISCLAIMER_VERSION = 2;
 
 // Mantenimento della sessione (unico metodo, guidato dal service worker,
 // vedi background.js): ogni minuto controlla le schede del registro, anche
@@ -47,6 +49,7 @@ var DEFAULT_SETTINGS = {
   spidProvider: '',                // id di SPID_PROVIDERS, '' = scegli ogni volta
   autoLogin: true,                 // avvia l'accesso appena si apre la pagina di login
   ricordami: true,                 // spunta «Ricordami» nella pagina di accesso di Argo
+  cieProsegui: true,               // con la CIE: preme «Prosegui» dopo l'autenticazione (pagina del Ministero dell'Interno)
   docenteCognome: '',              // come in Argo, che scrive «COGNOME NOME» (es. ROSSI MARIO)
   docenteNome: '',
   keepAliveEnabled: true,
@@ -54,8 +57,10 @@ var DEFAULT_SETTINGS = {
   firmaMode: 'ora',                // cosa fa il pulsante di firma: id di FIRMA_MODES ('ora' | 'oggi')
   showAppello: true,
   showArgomenti: true,
+  showBacheca: true,               // pulsante «Apri file» nei Messaggi Bacheca (mai la presa visione)
   guidaPulsanti: true,             // guida dei pulsanti alla prossima apertura del registro (si spegne dopo)
   guidaArgomenti: true,            // guida di «Argomenti e compiti» alla prossima modifica di una lezione
+  guidaBacheca: true,              // guida del pulsante della Bacheca alla prossima apertura dei messaggi
   buttonsPosition: 'right',        // pulsanti nella barra di DidUP: 'right' | 'left' | 'center'
   buttonsTheme: 'argo',            // id di BUTTON_THEMES
   discipline: [],                  // [{ nome, argomenti: string[], compiti: string[] }]
@@ -165,6 +170,10 @@ function splitCognomeNome(full) {
 }
 
 // Restituisce { settings, warnings } con tutti i campi validati.
+// Impostazioni sì/no (import: qualsiasi valore diventa true/false).
+var BOOLEAN_SETTINGS = ['autoLogin', 'ricordami', 'cieProsegui', 'keepAliveEnabled', 'showFirma', 'showAppello', 'showArgomenti', 'showBacheca',
+  'guidaPulsanti', 'guidaArgomenti', 'guidaBacheca'];
+
 function sanitizeSettings(raw) {
   const warnings = [];
   const src = raw && typeof raw === 'object' ? raw : {};
@@ -181,7 +190,7 @@ function sanitizeSettings(raw) {
     if (!id || SPID_PROVIDERS.some(p => p.id === id)) s.spidProvider = id;
     else warnings.push(`Provider SPID "${id}" sconosciuto: ignorato.`);
   }
-  for (const key of ['autoLogin', 'ricordami', 'keepAliveEnabled', 'showFirma', 'showAppello', 'showArgomenti', 'guidaPulsanti', 'guidaArgomenti']) {
+  for (const key of BOOLEAN_SETTINGS) {
     if (src[key] !== undefined) s[key] = Boolean(src[key]);
   }
   if (src.docenteCognome !== undefined) s.docenteCognome = cleanText(src.docenteCognome);
@@ -257,13 +266,24 @@ function buttonThemeCss(id) {
 var BOOSTER_ICONS = {
   firma: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>',
   appello: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>',
-  book: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>'
+  book: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>',
+  // Bacheca: documento con la freccia «apri» (apre i file dei messaggi)
+  bacheca: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M10 15l4-4"/><path d="M11 11h3v3"/></svg>'
 };
 
+// Pulsanti nella barra in alto di DidUP (toolbar.js), in quest'ordine da sinistra.
+// `docente: true`: lavora sulle righe del docente, quindi serve cognome e nome.
+// «Apri file» (dalla 1.4.3 nella barra, a destra di Appello; prima stava sopra
+// l'intestazione «File» dei Messaggi Bacheca): apre i Messaggi Bacheca dal menu
+// e il primo file dei messaggi con la presa visione da fare (bacheca.js).
+// La presa visione resta sempre dell'utente.
 var BOOSTER_ACTIONS = [
-  { id: 'firma', setting: 'showFirma', label: 'Firma ora', tip: 'Firma ora: la tua lezione in corso o la prossima' },
-  { id: 'appello', setting: 'showAppello', label: 'Appello', tip: 'Appello: apre l\'appello della lezione più vicina all\'ora' }
+  { id: 'firma', setting: 'showFirma', docente: true, label: 'Firma ora', tip: 'Firma ora: la tua lezione in corso o la prossima' },
+  { id: 'appello', setting: 'showAppello', docente: true, label: 'Appello', tip: 'Appello: apre l\'appello della lezione più vicina all\'ora' },
+  { id: 'bacheca', setting: 'showBacheca', docente: false, label: 'Apri file',
+    tip: 'Apri file per messaggi per i quali non è ancora stata fatta la presa visione' }
 ];
+var BACHECA_ACTION = BOOSTER_ACTIONS[2];
 
 // Il pulsante di firma ha due modalità (Impostazioni → Funzioni nel registro):
 // `action` è l'azione di azioni.js che il pulsante avvia.
@@ -271,7 +291,7 @@ var FIRMA_MODES = [
   { id: 'ora', action: 'firma', label: 'Firma ora', tip: 'Firma ora: la tua lezione in corso o la prossima',
     desc: 'Firma la tua lezione in corso (o la prossima, dopo averti chiesto il permesso).' },
   { id: 'oggi', action: 'firma-oggi', label: 'Firma ore di oggi', tip: 'Firma ore di oggi: tutte le tue lezioni di oggi non ancora firmate',
-    desc: 'Firma in una volta tutte le tue lezioni di oggi non ancora firmate, dopo una conferma con l\'elenco delle ore.' }
+    desc: 'Firma in una volta tutte le tue lezioni di oggi non ancora firmate, dal planning settimanale, dopo una conferma con l\'elenco delle ore.' }
 ];
 
 function firmaMode(s) {
@@ -279,7 +299,7 @@ function firmaMode(s) {
 }
 
 // Firma e Appello lavorano sulle righe del docente: senza cognome e nome
-// (Impostazioni → Scuola e accesso) restano disattivati.
+// (Impostazioni → Scuola e accesso) restano disattivati. «Apri file» no.
 function hasDocente(s) {
   return Boolean(s && cleanText(s.docenteCognome) && cleanText(s.docenteNome));
 }
@@ -288,8 +308,8 @@ function hasDocente(s) {
 // modalità di firma scelta. Senza impostazioni: tutti, con le scritte predefinite.
 function enabledActions(s) {
   if (!s) return BOOSTER_ACTIONS;
-  if (!hasDocente(s)) return [];
-  return BOOSTER_ACTIONS.filter(a => s[a.setting] !== false).map(a => {
+  const conDocente = hasDocente(s);
+  return BOOSTER_ACTIONS.filter(a => s[a.setting] !== false && (conDocente || !a.docente)).map(a => {
     if (a.id !== 'firma') return a;
     const m = firmaMode(s);
     return { ...a, label: m.label, tip: m.tip, run: m.action };
@@ -322,7 +342,9 @@ function boosterButtonsCss() {
            font: 600 12px/1.3 system-ui, -apple-system, 'Segoe UI', sans-serif; pointer-events: none;
            opacity: 0; transition: opacity .12s; box-shadow: 0 4px 14px rgba(0,0,0,.2); z-index: 1; }
     .tip small { display: block; font-weight: 400; opacity: .8; }
-    .b:hover .tip, .b:focus-visible .tip { opacity: 1; }`;
+    .b:hover .tip, .b:focus-visible .tip { opacity: 1; }
+    /* scritta lunga di «Apri file» (ultimo pulsante, accanto all'aiuto): su due righe e aperta verso sinistra */
+    .b[data-action="bacheca"] .tip { white-space: normal; width: 240px; left: auto; right: -4px; transform: none; }`;
 }
 
 // Pulsante con icona e testo («Argomenti e compiti»), stesso stile (classe .pill).
