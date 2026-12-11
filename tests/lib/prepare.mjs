@@ -8,8 +8,10 @@ import { fileURLToPath } from 'node:url';
 
 export const TESTS = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const PROJECT = path.resolve(TESTS, '..');
+// Versione attuale delle avvertenze d'uso, letta da settings.js (DISCLAIMER_VERSION).
+export const DISCLAIMER_VERSION = Number(/var DISCLAIMER_VERSION = (\d+);/.exec(fs.readFileSync(path.join(PROJECT, 'settings.js'), 'utf8'))[1]);
 // Avvertenze d'uso già accettate (stato `disclaimer` in chrome.storage.local): senza, l'estensione non fa nulla.
-export const DISCLAIMER_OK = { accepted: true, version: 1, at: 1 };
+export const DISCLAIMER_OK = { accepted: true, version: DISCLAIMER_VERSION, at: 1 };
 export const CHROME = process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 
 // File e cartelle che non fanno parte dell'estensione.

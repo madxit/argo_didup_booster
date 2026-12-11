@@ -18,7 +18,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 const SETTINGS = {
   schemaVersion: 2, disclaimer: DISCLAIMER_OK, codiceScuola: 'SG12345', docenteCognome: 'ROSSI', docenteNome: 'MARIO', loginMethod: 'spid', spidProvider: 'posteid',
-  autoLogin: true, ricordami: true, keepAliveEnabled: true, buttonsPosition: 'right', buttonsTheme: 'argo', guidaPulsanti: false, guidaArgomenti: false,
+  autoLogin: true, ricordami: true, keepAliveEnabled: true, buttonsPosition: 'right', buttonsTheme: 'argo', guidaPulsanti: false, guidaArgomenti: false, guidaBacheca: false,
   discipline: [
     { nome: 'Informatica', argomenti: ['Algoritmi e diagrammi di flusso', 'Variabili e tipi di dato', 'Strutture di selezione', 'Cicli for e while', 'Array e matrici'],
       compiti: ['Esercizi 1-5 pag. 32', 'Scrivere il diagramma di flusso del problema 3'] },
@@ -80,7 +80,7 @@ const server = http.createServer((req, res) => {
   if (url.pathname === '/voti/') { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); return res.end(REGISTRO); }
   if (url.pathname === '/voti/app') {
     res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
-    return res.end(MOCK.replace('</body>', ['page-bridge.js', 'mock-chrome.js', 'settings.js', 'content-common.js', 'sessione.js', 'azioni.js', 'toolbar.js']
+    return res.end(MOCK.replace('</body>', ['page-bridge.js', 'mock-chrome.js', 'settings.js', 'content-common.js', 'sessione.js', 'azioni.js', 'toolbar.js', 'bacheca.js']
       .map(f => `<script src="/ext/${f}"></script>`).join('') + '</body>'));
   }
   res.writeHead(404); res.end();
@@ -157,6 +157,7 @@ const DIDUP = { times, utente: 'ROSSI MARIO', docenteRiga: 'ROSSI MARIO',
 await send('Emulation.setDeviceMetricsOverride', { width: 1100, height: 640, deviceScaleFactor: 1.5, mobile: false });
 const didup = async (cfg, extraSettings = {}, wait = 1300) => {
   await navigate(`${BASE}/voti/app`, 100);
+  await evaluate(`sessionStorage.removeItem('argoBoosterOrari')`);   // ogni scena senza orari ricordati (1.4.5)
   await store({ ...SETTINGS, argoDashboardPattern: `${BASE}/voti/`, argoLoginUrl: `${BASE}/auth/sso/login`, basePortalUrl: `${BASE}/voti/`, ...extraSettings });
   await navigate(`${BASE}/voti/app#${encodeURIComponent(JSON.stringify({ ...DIDUP, ...cfg }))}`, wait);
 };
@@ -207,7 +208,7 @@ await waitResult();
 await shotPanel('pannello-firma.png');
 
 // Prossima lezione non ancora iniziata: chiede il permesso
-await didup({ signed: ['3A#1', '3A#2', '4B#3'], times: { ...times, 3: `${hm(nowMin - 70)} - ${hm(nowMin - 10)}`, 4: `${hm(nowMin - 10)} - ${hm(nowMin + 20)}`, 5: `${hm(nowMin + 20)} - ${hm(nowMin + 80)}` } });
+await didup({ signed: ['3A#1', '3A#2', '4B#3'], times: { 1: `${hm(nowMin - 190)} - ${hm(nowMin - 130)}`, 2: `${hm(nowMin - 130)} - ${hm(nowMin - 70)}`, 3: `${hm(nowMin - 70)} - ${hm(nowMin - 10)}`, 4: `${hm(nowMin - 10)} - ${hm(nowMin + 20)}`, 5: `${hm(nowMin + 20)} - ${hm(nowMin + 80)}` } });
 await tb(`root.querySelector('[data-action="firma"]').click()`);
 await waitResult('stop');
 await shotPanel('pannello-domanda.png');
@@ -217,6 +218,33 @@ await didup({ signed: ['3A#1', '3A#2'] });
 await tb(`root.querySelector('[data-action="appello"]').click()`);
 await waitResult();
 await shotPanel('pannello-errore.png');
+
+// Messaggi Bacheca: pulsante «Apri file» nella barra, a destra di Appello (con la scritta), e passi
+// dalla Home: menu «Bacheca → Messaggi da leggere», poi il primo file dei messaggi con la presa visione da fare
+await didup({ delay: 150 }, {}, 1500);
+const bb = await tb(`const r = root.querySelector('[data-action="bacheca"]').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 };`);
+await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: Math.round(bb.x), y: Math.round(bb.y) });
+await sleep(300);
+{
+  const { data } = await send('Page.captureScreenshot', { format: 'png', clip: { x: 520, y: 0, width: 580, height: 140, scale: 1 } });
+  fs.writeFileSync(path.join(OUT, 'bacheca-pulsante.png'), Buffer.from(data, 'base64'));
+  console.log('  ✔', path.join('docs', 'img', 'bacheca-pulsante.png'));
+}
+await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 5, y: 600 });
+await evaluate(`window.__sendMessageReply = { ok: true };
+  document.querySelector('[data-argo-assistant="toolbar"]').shadowRoot.querySelector('[data-action="bacheca"]').click();
+  for (let i = 0; i < 250; i++) {
+    await new Promise(r => setTimeout(r, 100));
+    const run = document.querySelector('[data-argo-assistant="run"]'); if (!run) continue;
+    const ask = run.shadowRoot.querySelector('.askbox'); if (ask && !ask.hidden) run.shadowRoot.querySelector('.yes').click();
+    const res = run.shadowRoot.querySelector('.result'); if (res && !res.hidden) return;
+  }`);
+await sleep(300);
+{
+  const { data } = await send('Page.captureScreenshot', { format: 'png', clip: { x: 0, y: 0, width: 1100, height: 640, scale: 1 } });
+  fs.writeFileSync(path.join(OUT, 'bacheca-pannello.png'), Buffer.from(data, 'base64'));
+  console.log('  ✔', path.join('docs', 'img', 'bacheca-pannello.png'));
+}
 await send('Emulation.clearTimezoneOverride').catch(() => send('Emulation.setTimezoneOverride', { timezoneId: '' }));
 
 // ---------------- impostazioni ----------------

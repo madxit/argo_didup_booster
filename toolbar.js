@@ -1,8 +1,9 @@
 // =====================================================================
 // toolbar.js — pulsanti dell'estensione nella barra in alto di DidUP
 // (content script sulle pagine del registro).
-//   • due pulsanti rotondi con un'icona: «Firma ora» e «Appello»; passando
-//     sopra con il mouse compare la scritta di cosa fanno
+//   • pulsanti rotondi con un'icona: «Firma ora», «Appello» e, a destra di
+//     Appello, «Apri file» dei Messaggi Bacheca (dalla 1.4.3, bacheca.js);
+//     passando sopra con il mouse compare la scritta di cosa fanno
 //   • posizione (destra, accanto al pulsante di aiuto · centro · sinistra)
 //     e stile si scelgono nelle impostazioni (BUTTON_THEMES in settings.js)
 //   • pannello dei passi sotto i pulsanti: cosa è stato cliccato, cosa non
@@ -25,7 +26,6 @@
   const BTN = BOOSTER_BUTTON_SIZE;
   const GAP = BOOSTER_BUTTON_GAP;
   const MARGIN = 12;           // distanza dagli elementi di DidUP
-  const ASK_TIMEOUT_MS = 2 * 60 * 1000;
   const GUIDE_STABLE_TICKS = 4;  // la barra deve restare ferma ~2,4 s prima della guida
 
   let settings = null;
@@ -180,180 +180,23 @@
   // Pannello dei passi
   // ------------------------------------------------------------------
 
-  const panel = (() => {
-    let host = null, root = null, pendingAsk = null, dismissed = false;
-    const $ = sel => root.querySelector(sel);
-    // Visibilità con style.display: l'attributo hidden sull'host non basta,
-    // perché «:host { all: initial }» del pannello lo annulla.
-    const isVisible = () => Boolean(host && host.isConnected && host.style.display !== 'none');
-    const setVisible = on => { if (host) host.style.display = on ? '' : 'none'; };
-
-    // Clic fuori dal pannello (e fuori dai pulsanti): si chiude. Solo i clic
-    // veri dell'utente: quelli che fa l'estensione nel registro non contano.
-    function onOutside(e) {
-      if (!e.isTrusted || !isVisible()) return;
-      const path = e.composedPath();
-      if (path.includes(host) || (bar && path.includes(bar.host))) return;
-      if (path.some(n => n && n.getAttribute && n.getAttribute(ATTR) === 'guide')) return;
-      close();
-    }
-
-    function ensure() {
-      if (host && host.isConnected) return;
-      host = document.createElement('div');
-      host.setAttribute(ATTR, 'run');
-      host.style.cssText = 'position:fixed;left:0;top:0;z-index:2147483000;';
-      root = host.attachShadow({ mode: 'open' });
-      root.innerHTML = `
-        <style>
-          :host { all: initial; }
-          * { box-sizing: border-box; }
-          .p { width: 390px; max-width: calc(100vw - 16px); max-height: calc(100vh - 80px); display: flex; flex-direction: column;
-               background: #fff; color: #1f2937; border: 1px solid #d7dde5; border-radius: 14px; overflow: hidden;
-               box-shadow: 0 18px 50px rgba(15,23,42,.25); font: 13px/1.45 system-ui, -apple-system, 'Segoe UI', sans-serif; }
-          .head { display: flex; align-items: center; gap: 9px; padding: 11px 12px 10px 14px; border-bottom: 1px solid #eef0f3; }
-          .dot { width: 10px; height: 10px; border-radius: 50%; background: #2563eb; flex: none; }
-          .p.running .dot { animation: pulse 1s ease-in-out infinite; }
-          .p.asking .dot { background: #d97706; }
-          .p.done .dot { background: #16a34a; }
-          .p.failed .dot { background: #dc2626; }
-          .p.cancelled .dot { background: #6b7280; }
-          @keyframes pulse { 50% { opacity: .3; } }
-          .head strong { flex: 1; font-size: 14px; }
-          .brand { font-size: 11px; color: #6b7280; }
-          .x { border: 0; background: transparent; font-size: 18px; line-height: 1; color: #6b7280; cursor: pointer; padding: 2px 6px; border-radius: 6px; }
-          .x:hover { background: #f1f5f9; color: #111827; }
-          ol { flex: 1 1 auto; min-height: 0; margin: 0; padding: 8px 14px 8px 32px; overflow-y: auto; }
-          li { margin: 3px 0; }
-          li.warn { color: #92400e; }
-          li.ask { color: #92400e; font-weight: 600; }
-          li.error { color: #b91c1c; font-weight: 600; }
-          .askbox { flex: none; margin: 0 12px 10px; padding: 10px 12px; border-radius: 10px; background: #fffbeb; border: 1px solid #fcd34d; }
-          .askbox p { margin: 0 0 9px; }
-          .btns { display: flex; gap: 8px; flex-wrap: wrap; }
-          button.btn { font: inherit; font-weight: 600; border: 1px solid transparent; border-radius: 8px; padding: 6px 12px; cursor: pointer; }
-          .yes { background: #2563eb; color: #fff; }
-          .yes:hover { background: #1d4ed8; }
-          .no { background: #fff; color: #374151; border-color: #d1d5db !important; }
-          .no:hover { background: #f3f4f6; }
-          .result { margin: 0; padding: 10px 14px; border-top: 1px solid #eef0f3; background: #fafbfc; font-weight: 600; }
-          .p.done .result { color: #166534; }
-          .p.failed .result { color: #b91c1c; }
-          [hidden] { display: none !important; }
-        </style>
-        <div class="p" role="dialog" aria-live="polite">
-          <div class="head"><span class="dot" aria-hidden="true"></span><strong class="title"></strong>
-            <span class="brand">Argo DidUP Booster</span><button class="x" title="Chiudi" aria-label="Chiudi">×</button></div>
-          <ol class="steps"></ol>
-          <div class="askbox" hidden><p class="q"></p><div class="btns"><button class="btn yes"></button><button class="btn no"></button></div></div>
-          <p class="result" hidden></p>
-        </div>`;
-      const p = $('.p');
-      for (const type of ['keydown', 'keyup', 'mousedown', 'pointerdown', 'mouseup', 'click', 'wheel']) p.addEventListener(type, e => e.stopPropagation());
-      $('.x').addEventListener('click', close);
-      document.body.appendChild(host);
-      window.addEventListener('resize', position);
-      document.addEventListener('pointerdown', onOutside, true);
-    }
-
-    function position() {
-      if (!host || !host.isConnected) return;
-      const p = $('.p');
-      const w = p.offsetWidth;
-      const a = bar && bar.host.style.display !== 'none' ? bar.host.getBoundingClientRect() : null;
-      let left = a ? a.right - w : window.innerWidth - w - 16;
-      left = Math.min(Math.max(8, left), window.innerWidth - w - 8);
-      let top = a ? a.bottom + 10 : 70;
-      if (a && bar.host.dataset.where === 'floating') top = Math.max(8, a.top - p.offsetHeight - 10);
-      host.style.left = `${Math.round(left)}px`;
-      host.style.top = `${Math.round(top)}px`;
-    }
-
-    function setState(cls) { $('.p').className = 'p ' + cls; }
-
-    function open(title) {
-      ensure();
-      $('.title').textContent = title;
-      $('.steps').textContent = '';
-      $('.askbox').hidden = true;
-      $('.result').hidden = true;
-      setState('running');
-      setVisible(true);
-      dismissed = false;
-      position();
-    }
-
-    function show() { if (host) { setVisible(true); dismissed = false; position(); } }
-
-    function close() {
-      if (!host) return;
-      setVisible(false);
-      dismissed = true;
-      // Pannello chiuso durante una domanda: vale come «no».
-      if (pendingAsk) pendingAsk(false);
-    }
-
-    function addStep({ text, kind }) {
-      ensure();
-      const li = document.createElement('li');
-      li.className = kind || 'ok';
-      li.textContent = text;
-      $('.steps').appendChild(li);
-      li.scrollIntoView({ block: 'nearest' });
-      position();
-    }
-
-    function ask(question, { confirmLabel = 'Sì', cancelLabel = 'No' } = {}) {
-      ensure();
-      show();
-      return new Promise(resolve => {
-        const box = $('.askbox');
-        $('.q').textContent = question;
-        const yes = $('.yes'), no = $('.no');
-        yes.textContent = confirmLabel;
-        no.textContent = cancelLabel;
-        box.hidden = false;
-        setState('asking');
-        position();
-        yes.focus({ preventScroll: true });
-        const timer = setTimeout(() => finish(false), ASK_TIMEOUT_MS);
-        function finish(ok) {
-          clearTimeout(timer);
-          pendingAsk = null;
-          yes.onclick = no.onclick = null;
-          box.hidden = true;
-          setState('running');
-          resolve(ok);
-        }
-        pendingAsk = finish;
-        yes.onclick = () => finish(true);
-        no.onclick = () => finish(false);
-      });
-    }
-
-    function done(result) {
-      ensure();
-      $('.askbox').hidden = true;
-      setState(result.ok ? (result.cancelled ? 'cancelled' : 'done') : 'failed');
-      const r = $('.result');
-      r.hidden = false;
-      // l'errore è già l'ultimo passo dell'elenco: qui va il riepilogo
-      r.textContent = result.ok ? result.summary : 'Non completato: leggi il passo in rosso.';
-      // Chiuso con un clic fuori mentre lavorava: l'esito si rivede premendo di nuovo il pulsante.
-      if (!dismissed || !result.ok) show();
-    }
-
-    const isOpen = isVisible;
-    return { open, show, close, addStep, ask, done, position, isOpen };
-  })();
+  const panel = createStepsPanel({
+    attr: 'run',
+    // sotto i pulsanti (sopra se sono in basso a destra); senza pulsanti, in alto a destra
+    anchor: () => bar && bar.host.style.display !== 'none'
+      ? { rect: bar.host.getBoundingClientRect(), above: bar.host.dataset.where === 'floating' } : null,
+    // i clic sui pulsanti della barra non chiudono il pannello
+    isInside: path => Boolean(bar && path.includes(bar.host))
+  });
 
   async function runAction(action) {
     // Il pulsante di firma avvia «Firma ora» o «Firma ore di oggi» secondo le impostazioni.
     const mode = firmaMode(settings);
-    const title = action === 'appello' ? 'Appello' : mode.label;
+    const bacheca = action === 'bacheca';
+    const title = bacheca ? 'Apri file dei messaggi' : action === 'appello' ? 'Appello' : mode.label;
     const run = action === 'firma' ? mode.action : action;
     if (running) { panel.show(); return; }
-    if (typeof ArgoAzioni === 'undefined') {
+    if (bacheca ? typeof ArgoBacheca === 'undefined' : typeof ArgoAzioni === 'undefined') {
       panel.open(title);
       panel.addStep({ text: 'La pagina non ha caricato gli script dell\'estensione: ricaricala e riprova.', kind: 'error' });
       panel.done({ ok: false });
@@ -365,10 +208,14 @@
     panel.open(title);
     let result;
     try {
-      result = await ArgoAzioni.esegui(run, s => panel.addStep(s), {
-        ask: (q, o) => panel.ask(q, o),
-        docente: { cognome: settings.docenteCognome, nome: settings.docenteNome }
-      });
+      // «Apri file»: apre i Messaggi Bacheca dal menu e il primo file dei messaggi con la
+      // presa visione da fare (la presa visione la fa sempre l'utente).
+      result = bacheca
+        ? await ArgoBacheca.esegui(s => panel.addStep(s), { ask: (q, o) => panel.ask(q, o) })
+        : await ArgoAzioni.esegui(run, s => panel.addStep(s), {
+          ask: (q, o) => panel.ask(q, o),
+          docente: { cognome: settings.docenteCognome, nome: settings.docenteNome }
+        });
     } catch (err) {
       result = { ok: false, error: String((err && err.message) || err) };
       panel.addStep({ text: 'Errore imprevisto: ' + result.error, kind: 'error' });
@@ -405,8 +252,12 @@
 
   let guideShown = false;
 
+  // Guida completa (guidaPulsanti) oppure, per chi l'aveva già vista prima della 1.4.3, solo
+  // il passo del nuovo pulsante «Apri file» (guidaBacheca).
+  const wantsGuide = () => Boolean(settings.guidaPulsanti || (settings.guidaBacheca && bar && bar.ids.includes('bacheca')));
+
   function guideReady() {
-    if (guideShown || !settings.guidaPulsanti || !bar || !bar.ids.length) return false;
+    if (guideShown || !bar || !bar.ids.length || !wantsGuide()) return false;
     if (document.visibilityState !== 'visible' || assistantGuide.isOpen() || running) return false;
     const where = bar.host.dataset.where;
     if (!where || where === 'hidden') return false;
@@ -419,10 +270,26 @@
     return !busy;
   }
 
+  const bachecaStep = () => ({
+    target: () => bar && bar.buttons.bacheca, round: true, title: 'Apri file dei messaggi',
+    text: 'Apre i Messaggi Bacheca dal menu a sinistra (Bacheca → Messaggi da leggere) e, dopo averti mostrato l\'elenco, ' +
+      'apre in nuove schede il primo file di ogni messaggio con la presa visione ancora da fare (occhio rosso). ' +
+      'Nella bacheca della classe («Messaggi da leggere in classe») apre i file lì.\n' +
+      'La presa visione NON la fa l\'estensione (e nemmeno la conferma della lettura in classe): la fai sempre tu, cliccando l\'occhio rosso dopo aver letto.'
+  });
+
   function showGuide() {
     guideShown = true;
-    saveSettings({ guidaPulsanti: false }).catch(() => {});
     const btn = id => () => bar && bar.buttons[id];
+    if (!settings.guidaPulsanti) {
+      // solo il nuovo pulsante «Apri file»
+      saveSettings({ guidaBacheca: false }).catch(() => {});
+      assistantGuide.show([{ ...bachecaStep(), title: 'Nuovo pulsante: Apri file dei messaggi',
+        text: 'Questo pulsante non è di Argo: l\'ha aggiunto l\'estensione «Argo DidUP Booster».\n' + bachecaStep().text +
+          '\nPuoi toglierlo dalle impostazioni (Funzioni nel registro).' }]);
+      return;
+    }
+    saveSettings(bar.ids.includes('bacheca') ? { guidaPulsanti: false, guidaBacheca: false } : { guidaPulsanti: false }).catch(() => {});
     const steps = [{
       target: () => bar && bar.root.querySelector('.bar'), round: true,
       title: 'Nuovi pulsanti nel registro',
@@ -432,8 +299,8 @@
     if (bar.ids.includes('firma')) steps.push({
       target: btn('firma'), round: true, title: firmaMode(settings).label,
       text: (settings.firmaMode === 'oggi'
-        ? 'Va nella Home, legge le tue lezioni di oggi e, dopo averti mostrato l\'elenco e chiesto conferma, firma tutte quelle non ancora firmate, una classe alla volta.\n'
-        : 'Va nella Home, legge gli orari delle tue lezioni di oggi e firma quella in corso (o la prossima). Se l\'ora non è in corso, prima ti chiede il permesso.\n') +
+        ? 'Apre il Planning Settimanale, legge le tue lezioni di oggi e, dopo averti mostrato l\'elenco e chiesto conferma, firma tutte quelle non ancora firmate, una alla volta.\n'
+        : 'Va nella Home, legge gli orari delle tue lezioni nel giornale di classe e firma quella in corso (o la prossima). Se l\'ora non è in corso, prima ti chiede il permesso.\n') +
         'Nelle classi articolate firma solo la tua riga. Non clicca mai un\'ora già firmata. ' +
         'Nelle impostazioni puoi scegliere tra «Firma ora» e «Firma ore di oggi».'
     });
@@ -442,6 +309,7 @@
       text: 'Apre l\'appello della lezione più vicina all\'ora attuale, da qualsiasi schermata del registro.\n' +
         'DidUP lo permette dopo che hai firmato l\'ora: se non è possibile, il pannello ti dice perché.'
     });
+    if (bar.ids.includes('bacheca')) steps.push(bachecaStep());
     steps.push({
       target: () => bar && bar.root.querySelector('.bar'), round: true,
       title: 'Puoi cambiarli quando vuoi',
@@ -480,9 +348,10 @@
       accepted = disclaimerOk(changes.disclaimer.newValue);
       if (settings) tick();
     }
-    if (['buttonsTheme', 'buttonsPosition', 'docenteCognome', 'docenteNome', 'argoDashboardPattern', 'argoLoginUrl', 'showFirma', 'firmaMode', 'showAppello', 'guidaPulsanti'].some(k => k in changes)) {
+    if (['buttonsTheme', 'buttonsPosition', 'docenteCognome', 'docenteNome', 'argoDashboardPattern', 'argoLoginUrl', 'showFirma', 'firmaMode', 'showAppello', 'showBacheca', 'guidaPulsanti', 'guidaBacheca'].some(k => k in changes)) {
       settings = await loadSettings();
-      if (changes.guidaPulsanti && changes.guidaPulsanti.newValue === true) guideShown = false;   // riattivata dalle impostazioni
+      // riattivata dalle impostazioni
+      if ((changes.guidaPulsanti && changes.guidaPulsanti.newValue === true) || (changes.guidaBacheca && changes.guidaBacheca.newValue === true)) guideShown = false;
       applyTheme();
       tick();
       panel.position();

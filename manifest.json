@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Argo DidUP Booster",
-  "version": "1.3.1",
-  "description": "Argo DidUP Booster: accesso automatico con SPID o CIE, pulsanti Firma e Appello nel registro, i tuoi argomenti e compiti e sessione sempre attiva.",
+  "version": "1.4.6",
+  "description": "Argo DidUP Booster: accesso automatico con SPID o CIE, pulsanti Firma e Appello nel registro, i tuoi argomenti e compiti, file della Bacheca da aprire e sessione sempre attiva.",
   "permissions": [
     "storage",
     "alarms",
@@ -52,6 +52,7 @@
         "sessione.js",
         "argomenti.js",
         "azioni.js",
+        "bacheca.js",
         "toolbar.js"
       ],
       "run_at": "document_idle"
@@ -64,6 +65,17 @@
         "settings.js",
         "content-common.js",
         "eid.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://idserver.servizicie.interno.gov.it/idp/*"
+      ],
+      "js": [
+        "settings.js",
+        "content-common.js",
+        "cie.js"
       ],
       "run_at": "document_idle"
     }
