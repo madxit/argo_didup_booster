@@ -80,7 +80,7 @@ Puoi rileggerle quando vuoi in *Impostazioni → Avvertenze d'uso → Rileggi le
 
 ### Aggiornare dalla 1.3 alla 1.4: avvertenze da riaccettare
 
-Se avevi già accettato le avvertenze con una versione 1.3, dopo l'aggiornamento alla **1.4** (in pratica alla 1.4.6, la prima pubblicata):
+Se avevi già accettato le avvertenze con una versione 1.3, dopo l'aggiornamento alla **1.4** (in pratica dalla 1.4.6 in poi):
 
 1. l'estensione **si ferma** finché non accetti il testo nuovo: niente accesso automatico, niente pulsanti nel registro, niente mantenimento della sessione; l'icona mostra il punto esclamativo rosso;
 2. si aprono da sole le **Impostazioni** con le avvertenze aggiornate (se non succede, fai clic sull'icona dell'estensione);
@@ -106,7 +106,7 @@ Le impostazioni si aprono con un clic sull'icona quando sei già nel registro, o
 ## Uso quotidiano
 
 - **Per entrare nel registro**, premi l'icona dell'estensione da qualsiasi scheda. Si apre Argo, l'estensione fa tutti i passaggi e tu confermi l'accesso sull'app del provider (o con la CIE). Se il registro è già aperto, l'estensione ti porta a quella scheda; se la sessione è scaduta, rifà l'accesso.
-- **Dentro il registro**, nella barra in alto accanto al pulsante di aiuto trovi tre pulsanti rotondi: **Firma ora** (matita), **Appello** (casella con la spunta) e **Apri file** dei [Messaggi Bacheca](#file-dei-messaggi-bacheca) (foglio con una freccia). Passando sopra con il mouse compare la scritta di cosa fanno:
+- **Dentro il registro**, nella barra in alto, a sinistra del pulsante di aiuto (il punto interrogativo), trovi tre pulsanti rotondi: **Firma ora** (matita), **Appello** (casella con la spunta) e **Apri file** dei [Messaggi Bacheca](#file-dei-messaggi-bacheca) (foglio con una freccia). Passando sopra con il mouse compare la scritta di cosa fanno:
 
 <img src="docs/img/pulsanti-barra.png" alt="I pulsanti Firma ora, Appello e Apri file nella barra di DidUP, accanto al pulsante di aiuto" width="580">
 
@@ -231,7 +231,7 @@ Nella stessa sezione ci sono le caselle della **guida**: una per tutti i pulsant
 ### Aspetto e posizione dei pulsanti
 
 Nelle **Impostazioni → Aspetto dei pulsanti** scegli:
-- **dove** stanno i pulsanti nella barra: *a destra* (accanto al pulsante di aiuto, predefinito), *al centro* oppure *a sinistra* (dopo il nome della scuola). A destra sono allineati all'icona di aiuto di DidUP;
+- **dove** stanno i pulsanti nella barra: *a destra* (accanto al pulsante di aiuto, predefinito), *al centro* oppure *a sinistra* (dopo il logo di didUP). Stanno sempre a sinistra del pulsante di aiuto, in uno spazio libero della barra: non coprono gli elementi di DidUP, neanche se Argo ne cambia la disposizione;
 - **lo stile**: *Simil Argo* (predefinito: bianco con il bordo arancione, come il pulsante di aiuto di DidUP), *Evidenziato* (viola, si vede subito che è un pulsante dell'estensione), *Alto contrasto*, *Seppia*, *Chiaro* oppure *Scuro*.
 
 L'anteprima accanto mostra subito il risultato. Lo stesso stile vale anche per il pulsante *Argomenti e compiti*. Le modifiche si vedono subito nel registro aperto, senza ricaricare la pagina.
@@ -296,7 +296,7 @@ La riga di stato sotto l'interruttore indica l'ultimo controllo, quando ci sarà
 
 ## Versione e informazioni
 
-In cima alle **Impostazioni**, accanto al nome, c'è la **versione** installata (es. `v1.4.6`). Ti serve quando chiedi aiuto o devi controllare di avere l'ultima versione: confrontala con quella dell'[ultima release](https://github.com/madxit/argo_didup_booster/releases/latest). Il pulsante **GitHub** in alto a destra (e il link in fondo alla pagina) apre il progetto, dove trovi gli aggiornamenti e puoi segnalare un problema.
+In cima alle **Impostazioni**, accanto al nome, c'è la **versione** installata (es. `v1.4.7`). Ti serve quando chiedi aiuto o devi controllare di avere l'ultima versione: confrontala con quella dell'[ultima release](https://github.com/madxit/argo_didup_booster/releases/latest). Il pulsante **GitHub** in alto a destra (e il link in fondo alla pagina) apre il progetto, dove trovi gli aggiornamenti e puoi segnalare un problema.
 
 ## Aggiornare l'estensione
 

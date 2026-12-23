@@ -366,11 +366,10 @@ label.setting input.switch { margin-top: 0; }
   background: #fff; border-bottom: 1px solid #e3e7ec; border-radius: 10px 10px 0 0; }
 .pv-logo { font-size: 18px; color: #11799c; letter-spacing: -.02em; }
 .pv-logo b { color: #f8b133; }
-.pv-school { font-size: 13px; color: #234e66; font-weight: 600; }
 .pv-right { margin-left: auto; display: flex; align-items: center; gap: 14px; }
 .pv-help { box-sizing: border-box; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: #fff;
   border: 2px solid #ff9625; color: #ff9625; font-weight: 700; font-size: 15px; }
-.pv-profile { font-size: 12px; color: #234e66; border: 1px solid #c9d7df; border-radius: 6px; padding: 4px 8px; }
+.pv-profile { font-size: 11px; font-weight: 600; color: #333; }
 .pv-buttons { position: absolute; top: 50%; transform: translateY(-50%); display: flex; gap: 6px; }
 .pv-body { display: flex; min-height: 150px; }
 .pv-menu { width: 82px; background: #234e66; color: #dce8ee; font-size: 11px; display: flex; flex-direction: column; gap: 10px; padding: 12px 10px; border-radius: 0 0 0 10px; }

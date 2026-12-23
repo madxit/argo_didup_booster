@@ -1,6 +1,7 @@
 // Test di "Firma ora" e "Appello" (azioni.js) su un DidUP finto che riproduce
 // la struttura del vero: menu Ext treelist, Home con le schede delle classi,
 // registro di classe con la tabella delle ore, pulsante Appello.
+import { HEADER_VARIANTI } from './lib/header-varianti.mjs';
 import { spawn } from 'node:child_process';
 import http from 'node:http';
 import fs from 'node:fs';
@@ -484,7 +485,7 @@ try {
   const tb = js => evaluate(`const host = document.querySelector('[data-argo-assistant="toolbar"]'); const root = host && host.shadowRoot;
     const run = document.querySelector('[data-argo-assistant="run"]'); const pr = run && run.shadowRoot; ${js}`);
   await navigate(oneLesson(slotNow), 1200);
-  let t = await tb(`const r = host.getBoundingClientRect(); const help = document.querySelector('#btnNews img').getBoundingClientRect();
+  let t = await tb(`const r = host.getBoundingClientRect(); const help = document.querySelector('#btnNews').getBoundingClientRect();
     const hdr = document.querySelector('.header').getBoundingClientRect(); const b0 = root.querySelector('button.b');
     const box = id => root.querySelector('[data-action="' + id + '"]').getBoundingClientRect();
     return { n: root.querySelectorAll('button.b').length, where: host.dataset.where, theme: host.dataset.theme, left: r.left, right: r.right, helpLeft: help.left,
@@ -495,7 +496,7 @@ try {
   check(t.n === 3 && t.labels.join('|') === 'Firma ora (Argo DidUP Booster)|Appello (Argo DidUP Booster)|Apri file (Argo DidUP Booster)',
     'tre pulsanti rotondi «Firma ora», «Appello» e «Apri file» nella pagina', JSON.stringify(t));
   check(t.ids.join() === 'firma,appello,bacheca' && t.bachecaDx === 8, '«Apri file» (Messaggi Bacheca) è a destra di «Appello», accanto all\'aiuto', JSON.stringify(t));
-  check(t.where === 'right' && t.right <= t.helpLeft - 10 && t.right > t.helpLeft - 20 && Math.abs(t.midY - t.helpMid) < 1.5 && Math.abs(t.helpMid - t.hdrMid) > 5 && t.size === 34,
+  check(t.where === 'right' && t.right <= t.helpLeft - 10 && t.right > t.helpLeft - 20 && Math.abs(t.midY - t.helpMid) < 1.5 && Math.abs(t.helpMid - t.hdrMid) > 1 && t.size === 34,
     'predefinito: a destra, accanto all\'icona di aiuto e centrati su di lei (non sulla barra), stessa altezza (34 px)', JSON.stringify(t));
   check(t.theme === 'argo' && t.bg === 'rgb(255, 255, 255)' && t.border === 'rgb(255, 150, 37)' && /Firma ora: la tua lezione/.test(t.tips[0]),
     'stile predefinito «Simil Argo» (bianco con il bordo arancione, come l\'aiuto); la scritta compare passando sopra', JSON.stringify(t));
@@ -513,17 +514,36 @@ try {
   await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 5, y: 500 });
 
   await evaluate(`await chrome.storage.local.set({ buttonsPosition: 'left', buttonsTheme: 'vivid' }); await new Promise(r => setTimeout(r, 300));`);
-  t = await tb(`const r = host.getBoundingClientRect(); const range = document.createRange(); range.selectNodeContents(document.getElementById('intestazioneId'));
-    return { where: host.dataset.where, theme: host.dataset.theme, left: r.left, textRight: range.getBoundingClientRect().right };`);
-  check(t.where === 'left' && t.theme === 'vivid' && t.left >= t.textRight + 10 && t.left < t.textRight + 40, 'a sinistra (dopo il nome della scuola) e stile «Evidenziato» appena cambiati nelle impostazioni', JSON.stringify(t));
+  t = await tb(`const r = host.getBoundingClientRect(); 
+    return { where: host.dataset.where, theme: host.dataset.theme, left: r.left, textRight: document.querySelector('.logo_programma').getBoundingClientRect().right };`);
+  check(t.where === 'left' && t.theme === 'vivid' && t.left >= t.textRight + 10 && t.left < t.textRight + 40, 'a sinistra (dopo il logo di didUP) e stile «Evidenziato» appena cambiati nelle impostazioni', JSON.stringify(t));
   await evaluate(`await chrome.storage.local.set({ buttonsPosition: 'center' }); await new Promise(r => setTimeout(r, 300));`);
   t = await tb(`const r = host.getBoundingClientRect(); return Math.abs((r.left + r.right) / 2 - innerWidth / 2);`);
   check(t < 2, 'al centro della barra', t);
   await evaluate(`await chrome.storage.local.set({ buttonsPosition: 'right', buttonsTheme: 'argo' }); await new Promise(r => setTimeout(r, 200));`);
 
+  // Barra vecchia, attuale e modificata: sempre accanto all'aiuto e mai sopra un elemento di DidUP
+  for (const v of HEADER_VARIANTI) for (const pos of ['right', 'center', 'left']) {
+    await navigate(oneLesson(slotNow), 700);
+    await evaluate(`await chrome.storage.local.set({ buttonsPosition: '${pos}' }); { ${v.js} } window.dispatchEvent(new Event('resize')); await new Promise(r => setTimeout(r, 300));`);
+    t = await tb(`const r = host.getBoundingClientRect(); const help = ${v.help ? `document.querySelector('${v.help}').getBoundingClientRect()` : 'null'};
+      const bar = document.getElementById('headerpnl-1'); const covered = [];
+      for (const el of bar.querySelectorAll('*')) { if (el.children.length) continue; const q = el.getBoundingClientRect();
+        if (q.width && q.left < r.right && q.right > r.left && q.top < r.bottom && q.bottom > r.top) covered.push(el.className || el.tagName); }
+      const b = bar.getBoundingClientRect();
+      return { where: host.dataset.where, left: r.left, right: r.right, inBar: r.top >= b.top && r.bottom <= b.bottom, covered,
+        dx: help && help.left - r.right, dy: help && Math.abs((r.top + r.bottom) / 2 - (help.top + help.bottom) / 2) };`);
+    const spazioDiFianco = !/Aggiorna|in fondo/.test(v.nome);   // negli altri casi accanto all'aiuto non c'è posto
+    check(t.where === pos && t.inBar && t.covered.length === 0 && (!v.help || (t.dx >= 10 && t.dy < 1.5)) && (!v.help || pos !== 'right' || !spazioDiFianco || t.dx < 20),
+      `${v.nome}, posizione «${pos}»: nella barra, a sinistra dell'aiuto, senza coprire nulla`, JSON.stringify(t));
+    if (pos === 'right' && !v.js) await shot('26b-barra-4.55.2');
+  }
+  await navigate(oneLesson(slotNow), 1200);
+  await evaluate(`await chrome.storage.local.set({ buttonsPosition: 'right', buttonsTheme: 'argo' }); await new Promise(r => setTimeout(r, 200));`);
+
   // Funzioni tolte dalle impostazioni
   await evaluate(`await chrome.storage.local.set({ showAppello: false }); await new Promise(r => setTimeout(r, 800));`);
-  t = await tb(`const help = document.querySelector('#btnNews img').getBoundingClientRect();
+  t = await tb(`const help = document.querySelector('#btnNews').getBoundingClientRect();
     return { ids: [...root.querySelectorAll('button.b')].map(b => b.dataset.action), right: host.getBoundingClientRect().right, helpLeft: help.left };`);
   check(t.ids.join() === 'firma,bacheca' && t.right <= t.helpLeft - 10 && t.right > t.helpLeft - 20, 'Appello tolto nelle impostazioni: restano «Firma ora» e «Apri file», sempre accanto all\'aiuto', JSON.stringify(t));
   await evaluate(`await chrome.storage.local.set({ showFirma: false }); await new Promise(r => setTimeout(r, 800));`);
@@ -716,7 +736,7 @@ try {
   // Dalla Home, con il gruppo «Bacheca» del menu chiuso (come all'apertura del registro)
   await openDidup();
   let bp = await tb(`const b = root.querySelector('[data-action="bacheca"]'); const r = b.getBoundingClientRect(), ap = root.querySelector('[data-action="appello"]').getBoundingClientRect();
-    const help = document.querySelector('#btnNews img').getBoundingClientRect(); const hit = host.shadowRoot.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    const help = document.querySelector('#btnNews').getBoundingClientRect(); const hit = host.shadowRoot.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
     return { visible: hit === b || b.contains(hit), dx: r.left - ap.right, dy: Math.abs((r.top + r.bottom) / 2 - (help.top + help.bottom) / 2),
       tip: b.querySelector('.tip').firstChild.textContent, label: b.getAttribute('aria-label'), oldHost: !!document.querySelector('[data-argo-assistant="bacheca"]') };`);
   check(bp.visible && bp.dx === 8 && bp.dy < 1.5 && !bp.oldHost, 'pulsante «Apri file» nella barra in alto, a destra di «Appello» (non più sopra la tabella)', JSON.stringify(bp));

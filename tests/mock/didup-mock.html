@@ -1,13 +1,20 @@
 <!DOCTYPE html>
 <html lang="it"><head><meta charset="utf-8"><title>DidUP finto</title>
 <style>
-  body { font: 13px system-ui, sans-serif; margin: 0; display: flex; padding-top: 58px; }
-  .header { position: fixed; top: 0; left: 0; right: 0; height: 58px; display: flex; align-items: center; gap: 14px; padding: 0 16px; background: #fff; border-bottom: 1px solid #ddd; box-sizing: border-box; }
-  .logo_programma { width: 90px; height: 30px; background: #11799c; }
-  #intestazioneId { font-weight: 600; color: #234e66; }
-  /* Come in DidUP: il gruppo di destra (hbox senza "align") sta in alto, quindi l'immagine dell'aiuto non è al centro della barra */
-  .header .right { margin-left: auto; display: flex; gap: 20px; align-items: flex-start; align-self: stretch; padding-top: 3px; }
-  #btnNews { display: inline-block; width: 45px; text-align: center; } #btnNews img { display: block; margin: 0 auto; }
+  body { font: 13px system-ui, sans-serif; margin: 0; display: flex; padding-top: 60px; }
+  /* Barra in alto di DidUP 4.55.2 (HeaderPanel): misure e stili dal CSS vero (app.css). Le barre vecchie e ipotetiche sono in header-varianti.mjs */
+  .header { position: fixed; top: 0; left: 0; right: 0; height: 60px; display: flex; align-items: stretch; background: linear-gradient(to left, rgb(91,227,219), rgb(65,148,176)) left bottom / 100% 3px no-repeat #fff; box-sizing: border-box; }
+  .header.hdr-header { padding: 4px 12px 8px 16px; }
+  .logo_programma { width: 165px; height: 35px; margin: 7px 10px 0 0; position: relative; background: linear-gradient(#11799c, #11799c) left center / 110px 26px no-repeat; }
+  .logo_programma i { position: absolute; bottom: -1px; right: 1px; font-size: .7em; color: #7d7d7d; }
+  .hdr-logo-wrap { width: 190px; } .hdr-right { flex: 1; display: flex; justify-content: flex-end; align-items: center; }
+  .hdr-help-btn { display: grid; place-items: center; box-sizing: border-box; width: 36px; height: 36px; border: 2px solid #fe9900; border-radius: 50%; background: #fff; color: #fe9900; font-size: 18px; font-weight: 700; }
+  .bi-question-lg { font-style: normal; } .bi-question-lg::before { content: '?'; }
+  .hdr-user { display: flex; align-items: center; height: 44px; margin-left: 20px; }
+  .hdr-user-text { display: flex; flex-direction: column; align-items: flex-end; margin-right: 10px; line-height: 1.3; text-transform: uppercase; }
+  .hdr-user-name { font-size: 14px; font-weight: 600; color: #333; } .hdr-user-school { font-size: 11px; font-weight: 600; color: #606060; }
+  .hdr-user-circle { display: flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 50%; font-weight: 600; background: #cfe8d5; }
+  .hdr-logo-argo { width: 80px; height: 40px; margin-left: 15px; background: linear-gradient(#ff9625, #ff9625) center / 70px 22px no-repeat; }
   #menu { width: 200px; background: #234e66; color: #fff; min-height: 100vh; }
   .x-treelist-root-container, .x-treelist-container { list-style: none; margin: 0; padding: 0; }
   .x-treelist-row { padding: 10px 14px; cursor: pointer; }
@@ -50,9 +57,10 @@
   .planning td.x-grid-cell:first-child { width: 60px; } .materia-classe { font-size: 11px; } .displayNone { display: none !important; }
 </style></head>
 <body>
-<div class="x-panel header" id="headerpnl-1"><div class="header-sub-div"><div class="logo_programma cursor-pointer"></div><div class="intestazione" id="intestazioneId">ITT di prova</div></div>
-  <div class="right"><a class="x-btn" id="btnNews"><span class="x-btn-inner"><img height="34" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='36' height='34'%3E%3Ccircle cx='18' cy='17' r='15' fill='%23fff' stroke='%23ff9625' stroke-width='2'/%3E%3Ctext x='18' y='23' font-size='17' font-family='Arial' font-weight='bold' fill='%23ff9625' text-anchor='middle'%3E%3F%3C/text%3E%3C/svg%3E#help2.png"></span></a>
-  <a class="x-btn btn-profile" id="btnProfile"><span class="x-btn-inner">Profilo</span></a></div></div>
+<div class="x-panel header hdr-header" id="headerpnl-1"><div class="hdr-logo-wrap"><div class="logo_programma cursor-pointer"><i class="versioneApplicazione">4.55.2</i></div></div>
+  <div class="hdr-right"><a class="x-btn hdr-help-btn" id="btnNews" data-qtip="Apri la pagina di supporto"><span class="x-btn-icon-el bi bi-question-lg"></span></a>
+  <div class="hdr-user cursor-pointer"><div class="hdr-user-text"><span class="hdr-user-name">rossi.mario</span><span class="hdr-user-school">ITT di prova - Città</span></div><div class="hdr-user-circle">RM</div></div>
+  <div class="hdr-logo-argo"></div></div></div>
 <div id="menu" class="x-treelist x-treelist-nav"></div>
 <div id="desktop"></div>
 <script>

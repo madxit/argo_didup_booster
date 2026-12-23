@@ -208,3 +208,4 @@ try {
   rmSync(extDir, { recursive: true, force: true });
 }
 console.log(`\n${results.filter(Boolean).length}/${results.length} verifiche con l'estensione vera`);
+process.exit(results.length && results.every(Boolean) ? 0 : 1);   // altrimenti una connessione rimasta aperta tiene vivo node
