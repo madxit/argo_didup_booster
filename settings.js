@@ -223,11 +223,11 @@ function sanitizeSettings(raw) {
 var BUTTON_POSITIONS = [
   { id: 'right', nome: 'A destra', desc: 'accanto al pulsante di aiuto' },
   { id: 'center', nome: 'Al centro', desc: 'al centro della barra' },
-  { id: 'left', nome: 'A sinistra', desc: 'dopo il nome della scuola' }
+  { id: 'left', nome: 'A sinistra', desc: 'dopo il logo di didUP' }
 ];
 
 // Il primo è quello predefinito. «Simil Argo» imita il pulsante di aiuto di
-// DidUP (cerchio bianco con il bordo arancione, help2.png).
+// DidUP (cerchio bianco con il bordo arancione).
 var BUTTON_THEMES = [
   { id: 'argo', nome: 'Simil Argo', desc: 'come il pulsante di aiuto di DidUP: bianco con il bordo arancione',
     vars: { bg: '#ffffff', fg: '#ff9625', border: '#ff9625', hoverBg: '#fff3e6', ring: 'rgba(255,150,37,.3)', shadow: 'none',
@@ -316,7 +316,7 @@ function enabledActions(s) {
   });
 }
 
-var BOOSTER_BUTTON_SIZE = 34;       // come l'immagine del pulsante di aiuto di DidUP (alta 34 px)
+var BOOSTER_BUTTON_SIZE = 34;       // quasi come il pulsante di aiuto di DidUP (36 px)
 var BOOSTER_BUTTON_GAP = 8;
 
 // Pulsanti rotondi con la scritta che compare al passaggio del mouse (classe .b).

@@ -395,7 +395,7 @@ function renderPreview() {
   const pv = $('pv-buttons');
   pv.style.left = pv.style.right = '';
   pv.style.transform = 'translateY(-50%)';
-  if (state.buttonsPosition === 'left') pv.style.left = '210px';
+  if (state.buttonsPosition === 'left') pv.style.left = '90px';
   else if (state.buttonsPosition === 'center') { pv.style.left = '50%'; pv.style.transform = 'translate(-50%, -50%)'; }
   else {
     // a destra, accanto al pulsante di aiuto (come nel registro)

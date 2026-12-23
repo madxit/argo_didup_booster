@@ -4,8 +4,8 @@
 //   • pulsanti rotondi con un'icona: «Firma ora», «Appello» e, a destra di
 //     Appello, «Apri file» dei Messaggi Bacheca (dalla 1.4.3, bacheca.js);
 //     passando sopra con il mouse compare la scritta di cosa fanno
-//   • posizione (destra, accanto al pulsante di aiuto · centro · sinistra)
-//     e stile si scelgono nelle impostazioni (BUTTON_THEMES in settings.js)
+//   • posizione (destra, accanto al pulsante di aiuto · centro · sinistra),
+//     sempre in uno spazio libero della barra, e stile si scelgono nelle impostazioni (BUTTON_THEMES in settings.js)
 //   • pannello dei passi sotto i pulsanti: cosa è stato cliccato, cosa non
 //     è stato trovato, le domande (es. ora fuori dalla sua fascia) e l'esito
 //   • i pulsanti si possono togliere nelle impostazioni (Funzioni nel registro)
@@ -44,59 +44,130 @@
     return r.width > 0 && r.height > 0 && r.bottom > 0 && r.right > 0 && getComputedStyle(el).visibility !== 'hidden';
   }
 
-  // Barra in alto di DidUP (WSX.view.main.HeaderPanel): logo e nome della
-  // scuola a sinistra, «Aggiorna APP», aiuto e profilo a destra.
-  // Il pulsante di aiuto è un'immagine alta 34 px dentro un pulsante Ext più
-  // grande e allineato in alto: i nostri pulsanti si centrano sull'immagine,
-  // non sulla barra, così stanno sulla stessa riga dell'aiuto.
-  function headerParts() {
-    const header = [...document.querySelectorAll('.header')].find(h =>
-      shown(h) && (h.querySelector('.logo_programma, #intestazioneId') || h.querySelector('img[src*="help"]')));
+  // La barra in alto di DidUP cambia ogni tanto: fino alla 4.55.0 l'aiuto era
+  // un'immagine (help2.png) seguita da .btn-profile, dalla 4.55.2 è il pulsante
+  // .hdr-help-btn seguito da nome, iniziali e logo Argo. Per questo la posizione
+  // non dipende da un solo nome di classe:
+  //   1. si trova la barra (fascia larga in cima alla pagina con logo o aiuto);
+  //   2. si trova l'aiuto, con più indizi: classe, immagine, tooltip, icona, «?»;
+  //   3. si misura tutto ciò che nella barra si vede (testi, immagini, bottoni) e
+  //      si usa uno spazio LIBERO, sempre a sinistra dell'aiuto. Senza aiuto,
+  //      lo spazio libero più largo: non si copre mai un elemento di DidUP.
+  const HEADER_SELECTORS = '.hdr-header, .header, header, [role="banner"], [class*="header" i], [class*="hdr" i]';
+  const LOGO_SELECTORS = '.logo_programma, #intestazioneId, [class*="logo" i], img[src*="logo" i]';
+  const HELP_SELECTORS = [
+    '.hdr-help-btn',
+    'img[src*="help" i]',
+    '[class*="help" i]',
+    ...['data-qtip', 'title', 'aria-label'].flatMap(a => ['supporto', 'aiuto', 'help'].map(w => `[${a}*="${w}" i]`)),
+    '[class*="bi-question"], [class*="fa-question"]'
+  ];
+  const HELP_MAX = 80;         // px: più largo di così non è il pulsante rotondo dell'aiuto
+
+  function isTopBar(el) {
+    if (!shown(el) || el.closest('.x-window, .x-message-box, .x-grid')) return false;
+    const r = el.getBoundingClientRect();
+    return r.top < 160 && r.height >= 30 && r.height <= 140 && r.width >= window.innerWidth * 0.55;
+  }
+
+  function findHelp(scope) {
+    const small = el => shown(el) && el.getBoundingClientRect().width <= HELP_MAX && el.getBoundingClientRect().bottom < 300;
+    // Dall'icona al suo pulsante; l'immagine invece conta da sola (il pulsante Ext attorno è più largo).
+    const button = el => {
+      const btn = el.tagName === 'IMG' ? null : el.closest('.x-btn, button, a, [role="button"]');
+      return btn && small(btn) ? btn : el;
+    };
+    for (const sel of HELP_SELECTORS) {
+      const el = [...scope.querySelectorAll(sel)].find(small);
+      if (el) return button(el);
+    }
+    const mark = [...scope.querySelectorAll('a, button, span, div, i')].find(el => el.textContent.trim() === '?' && small(el));
+    return mark ? button(mark) : null;
+  }
+
+  function findHeader() {
+    const bars = [...document.querySelectorAll(HEADER_SELECTORS)].filter(isTopBar);
+    const known = bars.find(findHelp) || bars.find(b => b.querySelector(LOGO_SELECTORS));
+    if (known) return known;
+    // Nomi delle classi tutti cambiati: dall'aiuto si risale alla fascia che lo contiene.
+    for (let el = findHelp(document); el && el !== document.body; el = el.parentElement) if (isTopBar(el)) return el;
+    return null;
+  }
+
+  // Riquadri di ciò che si vede davvero nella barra (non dei contenitori, che sono larghi e vuoti).
+  function headerBoxes(header) {
+    const bar = header.getBoundingClientRect();
+    const boxes = [];
+    const add = r => {
+      if (r.width > 1 && r.height > 1 && r.right > bar.left && r.left < bar.right && r.bottom > bar.top && r.top < bar.bottom) boxes.push(r);
+    };
+    const clear = c => c === 'transparent' || /,\s*0\)$/.test(c);
+    for (const el of header.querySelectorAll('*')) {
+      if (el.parentElement.closest('svg') || !shown(el)) continue;
+      const cs = getComputedStyle(el);
+      if (cs.opacity === '0') continue;
+      const r = el.getBoundingClientRect();
+      const icon = ['::before', '::after'].some(p => !['none', 'normal', '""'].includes(getComputedStyle(el, p).content));
+      const painted = cs.backgroundImage !== 'none' || (!clear(cs.backgroundColor) && cs.backgroundColor !== 'rgb(255, 255, 255)') ||
+        (parseFloat(cs.borderLeftWidth) > 0 && cs.borderLeftStyle !== 'none' && !clear(cs.borderLeftColor));
+      if (/^(img|svg|canvas|input|select|textarea)$/i.test(el.tagName) || ((icon || painted) && r.width < bar.width * 0.4)) add(r);
+      for (const node of el.childNodes) {
+        if (node.nodeType !== Node.TEXT_NODE || !node.data.trim()) continue;
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        add(range.getBoundingClientRect());
+      }
+    }
+    return boxes.sort((a, b) => a.left - b.left);
+  }
+
+  // Dove vanno i pulsanti (larghi `width`) nella barra: { x, centerY }, oppure null se la barra non c'è.
+  function headerSpot(width, pos) {
+    const header = findHeader();
     if (!header) return null;
-    const help = header.querySelector('img[src*="help"]');
-    const helpBtn = help ? help.closest('.x-btn') || help : null;
-    const profile = header.querySelector('.btn-profile');
-    // Gruppo di destra: i pulsanti visibili accanto ad aiuto e profilo.
-    const rightBtns = [...header.querySelectorAll('.x-btn')].filter(b => shown(b) &&
-      (b === helpBtn || b === profile || (helpBtn && b.parentElement === helpBtn.parentElement)));
-    // Bordo sinistro del gruppo: per l'aiuto conta l'immagine (il pulsante Ext è più largo).
-    const lefts = rightBtns.map(b => (b === helpBtn && shown(help) ? help : b).getBoundingClientRect().left);
-    const rightLeft = lefts.length ? Math.min(...lefts) : null;
-    let centerY = null;
-    if (help && shown(help)) {
-      const r = help.getBoundingClientRect();
-      centerY = r.top + r.height / 2;
-    } else if (profile && shown(profile)) {
-      const r = profile.getBoundingClientRect();
-      centerY = r.top + r.height / 2;
+    const bar = header.getBoundingClientRect();
+    const help = findHelp(header);
+    const helpRect = help && help.getBoundingClientRect();
+    const limit = helpRect ? helpRect.left : bar.right;
+    const boxes = headerBoxes(header).filter(r => r.left < limit);
+    // Spazi liberi tra un elemento e l'altro, fino all'aiuto.
+    const gaps = [];
+    let from = bar.left;
+    for (const r of [...boxes, { left: limit, right: limit }]) {
+      if (r.left > from) gaps.push({ min: from + MARGIN, max: r.left - MARGIN - width, next: r.left < limit ? r : helpRect });
+      from = Math.max(from, r.right);
     }
-    // Fine del nome della scuola (il testo, non il riquadro che può essere largo).
-    let leftEnd = null;
-    const intest = header.querySelector('#intestazioneId');
-    const logo = header.querySelector('.logo_programma');
-    if (intest && shown(intest)) {
-      const range = document.createRange();
-      range.selectNodeContents(intest);
-      const r = range.getBoundingClientRect();
-      leftEnd = r.width > 0 ? r.right : intest.getBoundingClientRect().right;
-    } else if (logo && shown(logo)) {
-      leftEnd = logo.getBoundingClientRect().right;
+    const free = gaps.filter(g => g.max >= g.min);
+    const widest = free.reduce((a, g) => (!a || g.max - g.min > a.max - a.min ? g : a), null);
+    let x, gap;
+    if (pos !== 'left' && pos !== 'center' && !helpRect && widest) {
+      gap = widest;
+      x = gap.max;
+    } else {
+      const want = pos === 'left' ? bar.left : pos === 'center' ? bar.left + (bar.width - width) / 2 : limit - MARGIN - width;
+      const clamp = g => Math.min(Math.max(want, g.min), g.max);
+      gap = free.reduce((a, g) => (!a || Math.abs(clamp(g) - want) < Math.abs(clamp(a) - want) ? g : a), null);
+      x = gap ? clamp(gap) : limit - MARGIN - width;   // finestra strettissima: comunque a sinistra dell'aiuto
     }
-    return { header, rect: header.getBoundingClientRect(), rightLeft, leftEnd, centerY };
+    // In verticale: sulla riga dell'aiuto (o dell'elemento accanto), non al centro della barra.
+    const ref = helpRect || (gap && gap.next);
+    const mid = ref ? ref.top + ref.height / 2 : NaN;
+    return { x, centerY: mid > bar.top && mid < bar.bottom ? mid : bar.top + bar.height / 2 };
   }
 
   function place() {
     if (!bar) return;
     const n = bar.ids.length;
     const width = n * BTN + (n - 1) * GAP;
-    const parts = headerParts();
     const h = bar.host.style;
     if (n === 0) {
       h.display = 'none';
       bar.host.dataset.where = 'hidden';
       return;
     }
-    if (!parts) {
+    const pos = settings.buttonsPosition;
+    const spot = headerSpot(width, pos);
+    if (!spot) {
       // Barra di DidUP nascosta (es. schermata ingrandita): pulsanti in basso a destra, se il registro è aperto.
       const app = document.querySelector('.x-treelist') && shown(document.querySelector('.x-treelist'));
       h.display = app ? '' : 'none';
@@ -105,19 +176,9 @@
       bar.host.dataset.where = app ? 'floating' : 'hidden';
       return;
     }
-    const { rect, rightLeft, leftEnd, centerY } = parts;
-    const minX = (leftEnd != null ? leftEnd : rect.left) + MARGIN;
-    const maxX = (rightLeft != null ? rightLeft : rect.right) - MARGIN - width;
-    let x;
-    const pos = settings.buttonsPosition;
-    if (pos === 'left') x = minX;
-    else if (pos === 'center') x = rect.left + (rect.width - width) / 2;
-    else x = maxX;
-    if (maxX >= minX) x = Math.min(Math.max(x, minX), maxX);
     h.display = '';
-    h.left = `${Math.round(x)}px`;
-    const cy = centerY != null && centerY > rect.top && centerY < rect.bottom ? centerY : rect.top + rect.height / 2;
-    h.top = `${Math.round(cy - BTN / 2)}px`;
+    h.left = `${Math.round(spot.x)}px`;
+    h.top = `${Math.round(spot.centerY - BTN / 2)}px`;
     bar.host.dataset.where = pos;
   }
 
