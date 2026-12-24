@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+<!-- Disegno semplificato per icon32.png (4 unità = 1 pixel) -->
+<defs>
+<linearGradient id="bg" x1=".15" y1="0" x2=".85" y2="1">
+<stop offset="0" stop-color="#45a8f5"/>
+<stop offset="0.5" stop-color="#1b6cd6"/>
+<stop offset="1" stop-color="#0f479f"/>
+</linearGradient>
+<linearGradient id="to" x1="0" y1="0" x2="0" y2="1">
+<stop offset="0" stop-color="#fff"/>
+<stop offset="1" stop-color="#dbe8f8"/>
+</linearGradient>
+<linearGradient id="al" x1="0" y1="0" x2="0" y2="1">
+<stop offset="0" stop-color="#e6eff9"/>
+<stop offset="1" stop-color="#c3d6ec"/>
+</linearGradient>
+<linearGradient id="fu" x1=".3" y1="0" x2=".7" y2="1">
+<stop offset="0" stop-color="#ffa012"/>
+<stop offset="0.5" stop-color="#ea5f00"/>
+<stop offset="1" stop-color="#cc4100"/>
+</linearGradient>
+<linearGradient id="ba" x1="0" y1="0" x2="1" y2="0">
+<stop offset="0" stop-color="#ffa51e"/>
+<stop offset="0.5" stop-color="#ffc940"/>
+<stop offset="1" stop-color="#ffab1f"/>
+</linearGradient>
+<linearGradient id="do" x1="0" y1="0" x2="1" y2="0">
+<stop offset="0" stop-color="#0d3f8f"/>
+<stop offset="0.5" stop-color="#1c63c4"/>
+<stop offset="1" stop-color="#0c3a86"/>
+</linearGradient>
+<linearGradient id="lu" x1=".3" y1="0" x2=".5" y2="1">
+<stop offset="0" stop-color="#fff" stop-opacity=".22"/>
+<stop offset=".55" stop-color="#fff" stop-opacity="0"/>
+</linearGradient>
+<filter id="om" x="-30%" y="-30%" width="160%" height="170%">
+<feDropShadow dx="0" dy="3" stdDeviation="2.8" flood-color="#06224f" flood-opacity=".4"/>
+</filter>
+<filter id="op" x="-30%" y="-30%" width="160%" height="170%">
+<feDropShadow dx="0" dy="1.2" stdDeviation="1.1" flood-color="#06224f" flood-opacity=".38"/>
+</filter>
+<clipPath id="cl">
+<path d="M128.0 64.0L127.9 88.1L127.6 95.8L127.1 101.3L126.4 105.7L125.5 109.3L124.4 112.5L123.1 115.2L121.5 117.6L119.7 119.7L117.6 121.5L115.2 123.1L112.5 124.4L109.3 125.5L105.7 126.4L101.3 127.1L95.8 127.6L88.1 127.9L64.0 128.0L39.9 127.9L32.2 127.6L26.7 127.1L22.3 126.4L18.7 125.5L15.5 124.4L12.8 123.1L10.4 121.5L8.3 119.7L6.5 117.6L4.9 115.2L3.6 112.5L2.5 109.3L1.6 105.7L0.9 101.3L0.4 95.8L0.1 88.1L0.0 64.0L0.1 39.9L0.4 32.2L0.9 26.7L1.6 22.3L2.5 18.7L3.6 15.5L4.9 12.8L6.5 10.4L8.3 8.3L10.4 6.5L12.8 4.9L15.5 3.6L18.7 2.5L22.3 1.6L26.7 0.9L32.2 0.4L39.9 0.1L64.0 0.0L88.1 0.1L95.8 0.4L101.3 0.9L105.7 1.6L109.3 2.5L112.5 3.6L115.2 4.9L117.6 6.5L119.7 8.3L121.5 10.4L123.1 12.8L124.4 15.5L125.5 18.7L126.4 22.3L127.1 26.7L127.6 32.2L127.9 39.9Z"/>
+</clipPath>
+</defs>
+<g clip-path="url(#cl)">
+<rect width="128" height="128" fill="#0d3f8f"/>
+<rect x="8" y="108" width="120" height="12" fill="#f6f9fd"/>
+<rect width="128" height="108" fill="url(#bg)"/>
+<rect y="104" width="128" height="4" fill="none"/>
+<rect width="16" height="128" fill="#1c63c4"/>
+<g transform="translate(71 96) scale(0.86)">
+<rect x="-52" y="-40" width="104" height="44" fill="#e6eff9"/>
+<rect x="-54" y="-44" width="108" height="8" rx="2" fill="#fff"/>
+<rect x="-48" y="-30" width="10" height="20" rx="1.5" fill="#4fb3ee"/>
+<rect x="-36" y="-30" width="10" height="20" rx="1.5" fill="#6cc04a"/>
+<rect x="26" y="-30" width="10" height="20" rx="1.5" fill="#ffb629"/>
+<rect x="38" y="-30" width="10" height="20" rx="1.5" fill="#f4604c"/>
+<rect x="-3" y="-98" width="6" height="32" fill="#fff"/>
+<path d="M3 -98 H30 V-80 H3 Z" fill="#ffb629"/>
+<rect x="-24" y="-54" width="48" height="58" fill="#fff"/>
+<path d="M-32 -52 L0 -74 L32 -52 Z" fill="#fff" stroke="#fff" stroke-width="4" stroke-linejoin="round"/>
+<path transform="translate(0 -24) scale(0.619) translate(-64.5 -64)" d="M75 24 L37 71 H60 L53 104 L92 55 H68 Z" fill="#e65a00" stroke="#e65a00" stroke-width="5" stroke-linejoin="round" />
+</g>
+</g>
+</svg>
