@@ -1,25 +1,84 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
-  <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#3b82f6"/>
-      <stop offset="1" stop-color="#1d4ed8"/>
-    </linearGradient>
-  </defs>
-  <!-- Sfondo -->
-  <rect x="4" y="4" width="120" height="120" rx="26" fill="url(#bg)"/>
-  <!-- Asta e bandiera -->
-  <rect x="62" y="14" width="4" height="24" rx="1.5" fill="#ffffff"/>
-  <path d="M66 15 L84 20.5 L66 26 Z" fill="#fbbf24"/>
-  <!-- Frontone -->
-  <path d="M18 60 L64 34 L110 60 Z" fill="#ffffff" stroke="#ffffff" stroke-width="4" stroke-linejoin="round"/>
-  <circle cx="64" cy="50" r="5" fill="#1d4ed8"/>
-  <!-- Corpo dell'edificio -->
-  <rect x="26" y="60" width="76" height="42" fill="#ffffff"/>
-  <!-- Finestre -->
-  <rect x="34" y="68" width="14" height="14" rx="2" fill="#1d4ed8"/>
-  <rect x="80" y="68" width="14" height="14" rx="2" fill="#1d4ed8"/>
-  <!-- Porta ad arco -->
-  <path d="M55 102 V82 a9 9 0 0 1 18 0 V102 Z" fill="#1d4ed8"/>
-  <!-- Gradino -->
-  <rect x="18" y="100" width="92" height="10" rx="3" fill="#ffffff"/>
+<!-- Argo DidUP Booster: scuola sulla copertina di un registro. Da qui icon128.png e icon48.png -->
+<defs>
+<linearGradient id="bg" x1=".15" y1="0" x2=".85" y2="1">
+<stop offset="0" stop-color="#45a8f5"/>
+<stop offset="0.5" stop-color="#1b6cd6"/>
+<stop offset="1" stop-color="#0f479f"/>
+</linearGradient>
+<linearGradient id="to" x1="0" y1="0" x2="0" y2="1">
+<stop offset="0" stop-color="#fff"/>
+<stop offset="1" stop-color="#dbe8f8"/>
+</linearGradient>
+<linearGradient id="al" x1="0" y1="0" x2="0" y2="1">
+<stop offset="0" stop-color="#e6eff9"/>
+<stop offset="1" stop-color="#c3d6ec"/>
+</linearGradient>
+<linearGradient id="fu" x1=".3" y1="0" x2=".7" y2="1">
+<stop offset="0" stop-color="#ffa012"/>
+<stop offset="0.5" stop-color="#ea5f00"/>
+<stop offset="1" stop-color="#cc4100"/>
+</linearGradient>
+<linearGradient id="ba" x1="0" y1="0" x2="1" y2="0">
+<stop offset="0" stop-color="#ffa51e"/>
+<stop offset="0.5" stop-color="#ffc940"/>
+<stop offset="1" stop-color="#ffab1f"/>
+</linearGradient>
+<linearGradient id="do" x1="0" y1="0" x2="1" y2="0">
+<stop offset="0" stop-color="#0d3f8f"/>
+<stop offset="0.5" stop-color="#1c63c4"/>
+<stop offset="1" stop-color="#0c3a86"/>
+</linearGradient>
+<linearGradient id="lu" x1=".3" y1="0" x2=".5" y2="1">
+<stop offset="0" stop-color="#fff" stop-opacity=".22"/>
+<stop offset=".55" stop-color="#fff" stop-opacity="0"/>
+</linearGradient>
+<filter id="om" x="-30%" y="-30%" width="160%" height="170%">
+<feDropShadow dx="0" dy="3" stdDeviation="2.8" flood-color="#06224f" flood-opacity=".4"/>
+</filter>
+<filter id="op" x="-30%" y="-30%" width="160%" height="170%">
+<feDropShadow dx="0" dy="1.2" stdDeviation="1.1" flood-color="#06224f" flood-opacity=".38"/>
+</filter>
+<clipPath id="cl">
+<path d="M124.0 64.0L123.9 86.6L123.6 93.8L123.2 98.9L122.5 103.1L121.7 106.5L120.6 109.5L119.4 112.0L117.9 114.3L116.2 116.2L114.3 117.9L112.0 119.4L109.5 120.6L106.5 121.7L103.1 122.5L98.9 123.2L93.8 123.6L86.6 123.9L64.0 124.0L41.4 123.9L34.2 123.6L29.1 123.2L24.9 122.5L21.5 121.7L18.5 120.6L16.0 119.4L13.7 117.9L11.8 116.2L10.1 114.3L8.6 112.0L7.4 109.5L6.3 106.5L5.5 103.1L4.8 98.9L4.4 93.8L4.1 86.6L4.0 64.0L4.1 41.4L4.4 34.2L4.8 29.1L5.5 24.9L6.3 21.5L7.4 18.5L8.6 16.0L10.1 13.7L11.8 11.8L13.7 10.1L16.0 8.6L18.5 7.4L21.5 6.3L24.9 5.5L29.1 4.8L34.2 4.4L41.4 4.1L64.0 4.0L86.6 4.1L93.8 4.4L98.9 4.8L103.1 5.5L106.5 6.3L109.5 7.4L112.0 8.6L114.3 10.1L116.2 11.8L117.9 13.7L119.4 16.0L120.6 18.5L121.7 21.5L122.5 24.9L123.2 29.1L123.6 34.2L123.9 41.4Z"/>
+</clipPath>
+</defs>
+<g clip-path="url(#cl)">
+<rect width="128" height="128" fill="#0d3f8f"/>
+<path d="M12 104 H124 V116.5 H24 Q12 116.500 12 108 Z" fill="#f6f9fd"/>
+<path d="M20 109 H124 M20 113 H124" stroke="#b6c9e1" stroke-width="1.1"/>
+<g filter="url(#op)">
+<path d="M0 0 H128 V106 H22 Q8 106 4 114 H0 Z" fill="url(#bg)"/>
+</g>
+<path d="M0 0 H128 V106 H22 Q8 106 4 114 H0 Z" fill="url(#lu)"/>
+<path d="M0 0 H19 V106 Q8 106 4 114 H0 Z" fill="url(#do)"/>
+<path d="M20 0 V106" stroke="#fff" stroke-opacity=".34" stroke-width="1.3"/>
+<g transform="translate(71 93) scale(0.8)">
+<g filter="url(#om)">
+<rect x="-47" y="-37" width="94" height="37" fill="url(#al)"/>
+<rect x="-50.5" y="-41.5" width="101" height="7" rx="2.4" fill="#fff"/>
+<rect x="-47" y="-34.5" width="94" height="3.2" fill="#06224f" opacity=".17"/>
+<rect x="-43.5" y="-26.5" width="9" height="15.5" rx="2.2" fill="#4fb3ee"/>
+<path d="M-43.5 -24.3 q0 -2.2 2.2 -2.2 h4.6 q2.2 0 2.2 2.2 v2 l-9 6 z" fill="#fff" opacity=".28"/>
+<rect x="-32" y="-26.5" width="9" height="15.5" rx="2.2" fill="#6cc04a"/>
+<path d="M-32 -24.3 q0 -2.2 2.2 -2.2 h4.6 q2.2 0 2.2 2.2 v2 l-9 6 z" fill="#fff" opacity=".28"/>
+<rect x="23" y="-26.5" width="9" height="15.5" rx="2.2" fill="#ffb629"/>
+<path d="M23 -24.3 q0 -2.2 2.2 -2.2 h4.6 q2.2 0 2.2 2.2 v2 l-9 6 z" fill="#fff" opacity=".28"/>
+<rect x="34.5" y="-26.5" width="9" height="15.5" rx="2.2" fill="#f4604c"/>
+<path d="M34.5 -24.3 q0 -2.2 2.2 -2.2 h4.6 q2.2 0 2.2 2.2 v2 l-9 6 z" fill="#fff" opacity=".28"/>
+<rect x="-50" y="-3.5" width="100" height="4" rx="1.6" fill="#fff"/>
+<rect x="-54" y="0" width="108" height="5" rx="2" fill="#fff"/>
+<rect x="-50" y="0" width="100" height="1.2" fill="#06224f" opacity=".15"/>
+</g>
+<g filter="url(#op)">
+<rect x="-1.7" y="-92" width="3.4" height="26" rx="1.7" fill="#fff"/>
+<path d="M1.5 -91 C9 -95 14 -86 24 -90 V-77 C14 -73 9 -82 1.5 -78 Z" fill="url(#ba)"/>
+<rect x="-20" y="-50" width="40" height="46.5" fill="url(#to)"/>
+<rect x="-20" y="-50" width="40" height="5.6" fill="#06224f" opacity=".16"/>
+<path d="M-28 -51.8 L-2.2 -69.6 Q0 -71 2.2 -69.6 L28 -51.8 Q29.6 -48 26 -48 H-26 Q-29.6 -48 -28 -51.8 Z" fill="#fff"/>
+</g>
+<path transform="translate(0 -24) scale(0.488) translate(-64.5 -64)" d="M75 24 L37 71 H60 L53 104 L92 55 H68 Z" fill="url(#fu)" stroke="url(#fu)" stroke-width="5" stroke-linejoin="round" filter="url(#op)"/>
+</g>
+</g>
+<path d="M124.0 64.0L123.9 86.6L123.6 93.8L123.2 98.9L122.5 103.1L121.7 106.5L120.6 109.5L119.4 112.0L117.9 114.3L116.2 116.2L114.3 117.9L112.0 119.4L109.5 120.6L106.5 121.7L103.1 122.5L98.9 123.2L93.8 123.6L86.6 123.9L64.0 124.0L41.4 123.9L34.2 123.6L29.1 123.2L24.9 122.5L21.5 121.7L18.5 120.6L16.0 119.4L13.7 117.9L11.8 116.2L10.1 114.3L8.6 112.0L7.4 109.5L6.3 106.5L5.5 103.1L4.8 98.9L4.4 93.8L4.1 86.6L4.0 64.0L4.1 41.4L4.4 34.2L4.8 29.1L5.5 24.9L6.3 21.5L7.4 18.5L8.6 16.0L10.1 13.7L11.8 11.8L13.7 10.1L16.0 8.6L18.5 7.4L21.5 6.3L24.9 5.5L29.1 4.8L34.2 4.4L41.4 4.1L64.0 4.0L86.6 4.1L93.8 4.4L98.9 4.8L103.1 5.5L106.5 6.3L109.5 7.4L112.0 8.6L114.3 10.1L116.2 11.8L117.9 13.7L119.4 16.0L120.6 18.5L121.7 21.5L122.5 24.9L123.2 29.1L123.6 34.2L123.9 41.4Z" fill="none" stroke="#fff" stroke-opacity="0.24" stroke-width="1.5"/>
 </svg>
